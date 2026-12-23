@@ -17,3 +17,6 @@ for name in fastconformer parakeet; do
   cp .build/preview-warm "$runtime/$name/warm"
   cp .build/quality/"$name"/{stage0.blob,stage1.blob,tokens.txt} "$runtime/$name/"
 done
+# The isolated driver reads these caches with -B. Checked hashes ensure
+# that editing a staged module never leaves a stale executable behind.
+python -m compileall -q --invalidation-mode checked-hash -s "$runtime" "$runtime"

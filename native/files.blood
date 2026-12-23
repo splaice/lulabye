@@ -9,6 +9,8 @@ extern service Files {
     fn read(fd: i32, mut out: [u8]) -> i64 = "read"
     fn write(fd: i32, data: [u8]) -> i64 = "write"
     fn map(addr: u64, len: u64, prot: i32, flags: i32, fd: i32, pos: i64) -> u64 = "mmap"
+    fn advise(addr: u64, len: u64, advice: i32) -> i32 = "madvise"
+    fn lock_region(fd: i32, op: i32, len: i64) -> i32 = "lockf"
     fn unmap(addr: u64, len: u64) -> i32 = "munmap"
     fn rss(who: i32, @ptr mut usage: [i64]) -> i32 = "getrusage"
     fn mallopt(key: i32, val: i32) -> i32 = "mallopt"

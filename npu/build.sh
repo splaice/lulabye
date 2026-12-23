@@ -26,6 +26,7 @@ if [[ $binary == lulabye-desktop ]]; then
 else
   cp npu/{main,package}.blood "$out/"
   if [[ ${1:-} == acoustic ]]; then
+    cp quality/graph.blood "$out/"
     cp quality/acoustic.blood "$out/decode.blood"
   else
     cp npu/decode.blood "$out/"

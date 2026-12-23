@@ -10,18 +10,21 @@ source revisions, conversion steps, test inputs and model preparation.
 From the repo root after building the local archive, run
 
 ```sh
-mkdir -p .build/preview-65
-bsdtar -xf dist/lulabye-preview-0.1.0-65-x86_64.pkg.tar.zst -C .build/preview-65
-app="$PWD/.build/preview-65/usr/bin/lulabye-preview"
+mkdir -p .build/preview-66
+bsdtar -xf dist/lulabye-preview-0.1.0-66-x86_64.pkg.tar.zst -C .build/preview-66
+app="$PWD/.build/preview-66/usr/bin/lulabye-preview"
 "$app" file .build/quality/audio/237-134500-0027.wav
 "$app" file .build/quality/audio/237-134500-0027.wav --mode accurate
 ```
 
 Fast is the default. Accurate votes across FastConformer, Parakeet and
-Medium. FastConformer anchors word alignment and breaks ties. If the first
-two agree on the words, Accurate skips ELECTRA Small rescoring of Medium
-and still uses both punctuation streams. Python coordinates concurrent Blood
-workers. Each acoustic worker loads its first stage during capture. The
+Medium. FastConformer anchors word alignment and breaks ties. The first
+two workers preload during recording. They take turns importing graphs and
+release clean file pages after each import. Inference can still overlap.
+On short clips Medium starts only if the two disagree on words. For roughly
+eight seconds or more of PCM audio, it starts alongside them to limit delays.
+The driver skips ELECTRA when the two agree or when it can prove every
+Medium alternative yields identical words and punctuation. The
 ELECTRA worker batches 8 by 48 tokens and uses Level Zero directly. All
 inference runs locally on the Intel NPU. The package leaves shortcuts alone.
 
@@ -71,7 +74,7 @@ check, not an independent estimate of dictation quality.
 The Omarchy adapter defaults to Accurate and types into the focused window.
 The separate launcher defaults to Fast. With the stable lulabye provider
 active, install the extracted build for the current account using
-`bash preview/install-user.sh .build/preview-65/usr/lib/lulabye-preview`.
+`bash preview/install-user.sh .build/preview-66/usr/lib/lulabye-preview`.
 This adds two commands in ~/.local/bin and selects lulabye-preview. Switch
 back with `omarchy dictation use lulabye`. The standalone stable launcher
 and any bindings that invoke it directly are unchanged.
@@ -87,8 +90,8 @@ Only an explicit CLI option such as `--style prose`, `--style chat`,
 vocabulary replacements. `--raw` always wins. The default ignores previous
 style settings and vocabulary files, including for the Omarchy shortcut.
 
-To update an active version 64 user preview, run
-`bash preview/upgrade-user.sh .build/preview-65/usr/lib/lulabye-preview`.
+To update an active version 65 user preview, run
+`bash preview/upgrade-user.sh .build/preview-66/usr/lib/lulabye-preview`.
 The previous install remains on disk. Use
 `bash preview/upgrade-user.sh --rollback` to point both commands back to it.
 

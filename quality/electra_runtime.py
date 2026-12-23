@@ -1,6 +1,5 @@
 """Shared WordPiece encoding, NPU packet format and ELECTRA scoring."""
 
-import hashlib
 import math
 import re
 import struct
@@ -12,18 +11,23 @@ work = Path(__file__).resolve().parent / "electra"
 if work.parent.name == "quality":
     work = work.parent.parent / ".build/quality/electra"
 
-vocab_bytes = (work / "vocab.txt").read_bytes()
-if (
-    hashlib.sha256(vocab_bytes).hexdigest()
-    != "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
-):
-    raise ValueError("Unexpected ELECTRA vocabulary")
-vocab = {w: i for i, w in enumerate(vocab_bytes.decode().splitlines())}
+@lru_cache(maxsize=1)
+def vocabulary():
+    import hashlib
+
+    data = (work / "vocab.txt").read_bytes()
+    if (
+        hashlib.sha256(data).hexdigest()
+        != "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+    ):
+        raise ValueError("Unexpected ELECTRA vocabulary")
+    return {w: i for i, w in enumerate(data.decode().splitlines())}
 
 
 @lru_cache(maxsize=8192)
 def pieces(word):
     # The English CTC vocabulary is lowercase ASCII with apostrophes.
+    vocab = vocabulary()
     ids = []
     for token in re.findall(r"[a-z0-9]+|[^a-z0-9\s]", word.lower()):
         start = 0
@@ -98,7 +102,7 @@ def alternatives(rows):
     return list(texts)
 
 
-def rescore(payload):
+def parse_packet(payload):
     lines = payload.splitlines()
     chunks = []
     for line in lines[:-1]:
@@ -113,6 +117,14 @@ def rescore(payload):
             raise ValueError("Invalid Medium packet")
     if not chunks or " ".join(max(c, key=c.get) for c in chunks) != lines[-1].strip():
         raise ValueError("Incomplete Medium packet")
+    return chunks
+
+
+def rescore(payload):
+    return select_chunks(parse_packet(payload))
+
+
+def select_chunks(chunks):
     texts = alternatives([{"chunks": chunks}])
     values = infer(texts)
     scores = {

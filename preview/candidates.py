@@ -42,3 +42,11 @@ for marker, block in [
         raise ValueError("Medium decoder changed")
     src = src.replace(marker, block + marker)
 beam.write_text(src)
+
+# Use the same import lock as the two larger workers. Leave doctor() alone.
+worker = beam.with_name("worker.blood")
+src = worker.read_text()
+marker = "let request = load_request(blob, size_bytes)"
+if src.count(marker) != 2:
+    raise ValueError("Medium request layout changed")
+worker.write_text(src.replace(marker, "let request = medium_request(blob, size_bytes)", 1))

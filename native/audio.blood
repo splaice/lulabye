@@ -9,7 +9,13 @@ extern service AudioFile {
 }
 
 fn read_audio(path: str, mut len: [u64]) -> Vec<f32> needs { AudioFile, Files, std.mem.Arena } {
-    let bytes = read_file(path,16777216)
+    // The capture driver passes a float WAV via an anonymous descriptor.
+    // Skip the full-file copy for the integer-only WAV decoder in that case.
+    let bytes: Vec<u8> = if path.starts_with("/proc/self/fd/") {
+        []
+    } else {
+        read_file(path,16777216)
+    }
     // At least one byte per integer PCM sample. Compressed files can
     // expand beyond that bound, so resize again from verified metadata.
     let cap = if bytes.len() < 1920000 { bytes.len() } else { 1920000 }

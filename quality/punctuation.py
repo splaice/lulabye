@@ -80,7 +80,7 @@ def main():
             current = " ".join(vote(words(a), words(b), words(d)))
             for name, seq, prior in [
                 ("Fast", restore(a), a),
-                ("Accurate (65)", restore(a, b, d), current),
+                ("Accurate (65 and 66)", restore(a, b, d), current),
             ]:
                 raw = render(seq, raw=True)
                 assert words(raw) == words(prior), (raw, prior)

@@ -3,7 +3,7 @@ namespace lulabye
 // Process all chunks through one stage, release the graph, then load the
 // next. Keep only the hidden states (100 x 512 floats per chunk) between them.
 fn stage(path: str, deferred: str, first: bool, audio: [f32], mut counts: [u64], mut states: [f32],
-         pieces: [u8], offsets: [u64], mut result: [u8]) -> u64 needs { Files, AudioFile, std.mem.Arena, Libm, Inference } {
+         pieces: [u8], offsets: [u64], mut result: [u8]) -> u64 needs { Files, AudioFile, std.mem.Arena, Libm, Inference, std.sys.Env } {
     let fd = Files.open(path_c(path),524288,0)
     if fd < 0 { return 0 }
     defer { Files.close(fd) }
@@ -12,12 +12,10 @@ fn stage(path: str, deferred: str, first: bool, audio: [f32], mut counts: [u64],
     let blob = Files.map(0,size.to_u64(),1,1,fd,0)
     if blob == std.u64.MAX || blob == 0 { return 0 }
     defer { Files.unmap(blob,size.to_u64()) }
-    let length = native_length(blob,size.to_u64())
-    if length == 0 { return 0 }
     let request: [u64;7] = [0;7]
     defer { close_request(request) }
     let shape: [u32;4] = if first { [80,800,100,512] } else { [100,512,100,1025] }
-    if !open_shaped_graph(blob,length,shape,mut request) { return 0 }
+    if !import_graph(blob,size.to_u64(),shape,mut request) { return 0 }
     if deferred!="" {
         // Parent signals only after the private WAV is complete.
         let signal: [u8;1]=[0]

@@ -19,9 +19,7 @@ class Verbatim(unittest.TestCase):
         shutil.copy("preview/prose.py", self.root)
         shutil.copy("quality/voting.py", self.root)
         shutil.copy("preview/vocabulary.toml", self.root)
-        (self.root / "electra_runtime.py").write_text(
-            "def rescore(text): return text\n"
-        )
+        shutil.copy("quality/electra_runtime.py", self.root)
         for model in ("fastconformer", "parakeet", "medium"):
             worker = self.root / model / "worker"
             worker.parent.mkdir()
@@ -58,6 +56,25 @@ class Verbatim(unittest.TestCase):
                 p = self.replay(text, *args)
                 self.assertEqual(p.returncode, 0, p.stderr)
                 self.assertEqual(p.stdout, text + "\n")
+
+    def test_short_agreement_needs_no_medium(self):
+        (self.root / "medium/worker").unlink()
+        result = self.replay("Um, go now.", "--mode", "accurate")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "Um, go now.\n")
+
+    def test_disagreement_runs_medium(self):
+        (self.root / "parakeet/worker").write_text("#!/bin/sh\necho Take two.\n")
+        (self.root / "medium/worker").write_text(
+            "#!/bin/sh\necho 'CHUNK|take two'\necho 'take two'\n"
+        )
+        result = self.replay("Take three.", "--mode", "accurate")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "Take two.\n")
+        (self.root / "medium/worker").write_text("#!/bin/sh\nexit 1\n")
+        result = self.replay("Take three.", "--mode", "accurate")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(result.stdout)
 
     def test_explicit_style(self):
         self.assertEqual(

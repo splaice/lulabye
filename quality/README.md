@@ -368,3 +368,68 @@ for the first command and the extracted preview launcher for the second.
 python quality/fixtures.py --holdout
 PYTHONPATH=preview python quality/holdout.py "$app"
 ```
+
+### Comparing resources in two extracted previews
+
+Use the launchers inside the two package trees. For example, from the repo root
+after preparing the public fixtures and the extra holdout sample, run
+
+```sh
+old="$PWD/.build/preview-65/usr/bin/lulabye-preview"
+new="$PWD/.build/preview-66/usr/bin/lulabye-preview"
+python quality/resources.py "$old" "$new" --manifest all --log .build/files.jsonl
+python quality/resources.py "$old" "$new" --manifest all --replay --log .build/captures.jsonl
+```
+
+Each command alternates which version runs first. The log is created exclusively
+and contains timing, memory and output digests. A difference in the transcript,
+including case or punctuation, stops the run. The full set contains 876 regular
+LibriSpeech samples, 160 noisy variants and 146 additional holdout samples.
+The noisy variants reuse source sentences. Without a manifest, the script uses
+the 20 shared audiobook samples and 15 MINDS-14 requests. Use `--manifest long`
+for the two-minute file or `--mode fast` for the single-model path.
+
+The replay uses the actual driver and warm workers with a temporary recorder
+and a local copy of cat in place of wl-copy. It writes the public samples as
+mono float32 to the same anonymous WAV used in capture. No microphone, keys,
+desktop clipboard or cloud service are involved. Release time starts when the
+recorder signals completion after 400 ms of preload. It excludes the time to
+type into an application. File time includes launching the CLI. CPU time sums
+user and kernel time for the child processes, including the replay stubs.
+The sampling process is excluded.
+
+Memory is proportional set size (PSS) summed across the living worker tree
+every four milliseconds. Report the median of the sampled per-run peaks in
+decimal MB. Held memory is sampled just before the simulated release.
+Short peaks can be missed. Anonymous PSS is a subset of total PSS. Dropping
+clean mappings lets Linux reclaim pages but does not guarantee immediate
+eviction from the file cache. These measurements do not include all NPU
+driver allocations or measure energy consumption.
+
+### Preview 66 compared with 65
+
+The final Accurate replay run matched all 1,182 v65 transcripts exactly.
+Both versions used the same local Intel NPU. Values are medians except for
+the 95th percentile row. They describe this machine and the replay method
+above. The workloads overlap development.
+
+| Capture replay | 65 | 66 |
+| --- | ---: | ---: |
+| Sampled peak process tree PSS | 352.36 MB | 139.86 MB |
+| Sampled peak anonymous PSS | 31.60 MB | 17.11 MB |
+| Process tree PSS during preload | 244.99 MB | 19.24 MB |
+| CPU time | 318.98 ms | 254.25 ms |
+| Release to output | 209.36 ms | 213.42 ms |
+| Release to output, 95th percentile | 313.5 ms | 311.2 ms |
+
+On ten paired replays of the same two-minute fixture, median peak PSS fell
+from 398.66 to 176.39 MB and CPU time changed from 416.25 to 414.03 ms.
+Median release to output rose from 1,079.55 to 1,114.64 ms. The shorter
+samples account for most of the CPU savings.
+
+We compared serial, concurrent and staggered worker starts, graph mapping
+options, one or two preloaded workers and several thresholds for requesting
+a third vote. Two preloaded workers with serialized graph imports and an
+eight-second threshold kept CPU use low while limiting tail latency.
+The threshold only controls when Medium starts. The voting rule stays the
+same for every duration.

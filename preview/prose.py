@@ -68,6 +68,36 @@ def restore(fast, parakeet=None, medium=None, *, load_medium=None):
     return out
 
 
+def choose_medium(fast, alt, packet):
+    """Skip ELECTRA only when all possible choices give the same surface tokens."""
+    from electra_runtime import parse_packet, select_chunks
+
+    chunks = parse_packet(packet)
+    count = 1
+    for chunk in chunks:
+        count *= len(chunk)
+        if count > 32:
+            return select_chunks(chunks)
+    if count == 1:
+        return " ".join(next(iter(chunk)) for chunk in chunks)
+
+    # Bound the extra alignment work on long recordings and large candidate lists.
+    longest = sum(max(len(t.split()) for t in chunk) for chunk in chunks)
+    if max(longest, len(fast.split()), len(alt.split())) ** 2 * count > 12000:
+        return select_chunks(chunks)
+    from itertools import product
+
+    first = None
+    for parts in product(*chunks):
+        candidate = " ".join(parts)
+        surface = [(t.text, t.mark) for t in restore(fast, alt, candidate)]
+        if first is None:
+            first, result = surface, candidate
+        elif surface != first:
+            return select_chunks(chunks)
+    return result
+
+
 def question(sentence):
     sentence = re.sub(r"^(?:if|when|once) [^,]+, +", "", sentence, flags=re.IGNORECASE)
     prefix = re.sub(

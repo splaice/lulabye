@@ -29,33 +29,45 @@ def config(style):
     return settings
 
 
-def process(args, path, fds=(), warm=None):
+def worker_options(args, fds):
     env = {k: v for k, v in os.environ.items() if not k.startswith("LULABYE_")}
     env["LULABYE_CHECK_BUDGET"] = "1"
+    if args.mode == "accurate":
+        env["LULABYE_GRAPH_FD"] = str(args.gate)
+        fds = (*fds, args.gate)
+    return dict(env=env, pass_fds=fds)
 
+
+def process(args, path, fds=(), warm=None):
     jobs = warm or {}
     try:
         for job in jobs.values():
             job.stdin.write(b"\x01")
             job.stdin.flush()
-        for name in (
-            ("fastconformer", "parakeet", "medium")
-            if args.mode == "accurate"
-            else ("fastconformer",)
-        ):
+
+        def start(name):
             if name in jobs:
-                continue
+                return
+            options = worker_options(args, fds)
             if name == "medium":
-                env.update(
+                options["env"].update(
                     LULABYE_DECODE="context", LULABYE_CONTEXT=str(root / "context")
                 )
             jobs[name] = sp.Popen(
                 [root / name / "worker", "file", path, "--raw"],
-                env=env,
-                pass_fds=fds,
+                **options,
                 stdout=sp.PIPE,
                 stderr=sp.DEVNULL,
             )
+
+        start("fastconformer")
+        if args.mode == "accurate":
+            start("parakeet")
+            # One model window is eight seconds. Longer clips are more likely
+            # to need a third vote. File size estimates PCM16 duration only
+            # for scheduling. Compressed inputs still use the same decoder.
+            if os.stat(path).st_size >= (64000 if warm else 32000) * 8:
+                start("medium")
         from prose import faithful, render, restore
 
         settings = (
@@ -70,14 +82,15 @@ def process(args, path, fds=(), warm=None):
             return out.decode().removesuffix("\n")
 
         if args.mode == "accurate":
-            packet = receive("medium")
+            from prose import choose_medium
+
+            fast, alt = receive("fastconformer"), receive("parakeet")
 
             def load_medium():
-                from electra_runtime import rescore
+                start("medium")
+                return choose_medium(fast, alt, receive("medium"))
 
-                return rescore(packet)
-
-            seq = restore(receive("fastconformer"), receive("parakeet"), load_medium=load_medium)
+            seq = restore(fast, alt, load_medium=load_medium)
             text = render(seq, settings, raw=not args.style)
         else:
             fast = receive("fastconformer")
@@ -132,7 +145,7 @@ def capture(args):
                             [root / name / "warm", path],
                             stdin=sp.PIPE,
                             stdout=sp.PIPE,
-                            pass_fds=(fd,),
+                            **worker_options(args, (fd,)),
                             stderr=sp.DEVNULL,
                         )
                     from prose import render, restore
@@ -141,8 +154,6 @@ def capture(args):
                         args.settings = config(args.style)
                         # Compile the English patterns while the user speaks.
                         render(restore("hello"), args.settings)
-                    if args.mode == "accurate":
-                        import electra_runtime  # noqa: F401
                 ready = p.stderr.read(1)
                 if not ready and p.wait() == 2:
                     return
@@ -197,6 +208,15 @@ def main():
             raise ValueError
         print(faithful(text))
         return
+    # Recognize only the exact common invocations. All other combinations
+    # go through argparse, including --raw, styles and option validation.
+    match sys.argv[1:]:
+        case ["file", audio, "--mode", "accurate"] if not audio.startswith("-"):
+            return standard("file", audio=audio)
+        case ["hold" | "start" | "toggle" as cmd, "--type", "--mode", "accurate"]:
+            return standard(cmd, typing=True)
+        case ["hold" | "start" | "toggle" as cmd, "--mode", "accurate"]:
+            return standard(cmd)
     import argparse
 
     parser = argparse.ArgumentParser(allow_abbrev=False)
@@ -227,10 +247,29 @@ def main():
         "accurate",
     ):
         parser.error("Use file AUDIO or a recording command with a valid mode")
-    if args.command == "file":
-        process(args, args.audio)
-    else:
-        capture(args)
+    dispatch(args)
+
+
+def standard(command, audio=None, typing=False):
+    from types import SimpleNamespace
+
+    dispatch(SimpleNamespace(
+        mode="accurate", command=command, audio=audio, type=typing, raw=False, style=None
+    ))
+
+
+def dispatch(args):
+    gate = args.mode == "accurate" and args.command != "stop"
+    if gate:
+        args.gate = os.memfd_create("lulabye-graph")
+    try:
+        if args.command == "file":
+            process(args, args.audio)
+        else:
+            capture(args)
+    finally:
+        if gate:
+            os.close(args.gate)
 
 
 if __name__ == "__main__":

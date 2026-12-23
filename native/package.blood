@@ -22,6 +22,8 @@ Package {
             "mallopt",
             "memcpy",
             "memfd_create",
+            "lockf",
+            "madvise",
             "mmap",
             "munmap",
             "open",

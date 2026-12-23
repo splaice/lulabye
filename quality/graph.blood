@@ -1,0 +1,35 @@
+namespace lulabye
+
+// The parent shares a private memfd only with workers for this utterance.
+// Serialize imports, never the wait for samples or the execution of graphs.
+// A worker that dies during import automatically releases its record lock.
+fn import_graph(blob: u64, size: u64, shape: [u32;4], mut request: [u64]) -> bool needs { Inference, Files, std.sys.Env } {
+    let length = native_length(blob,size)
+    if length==0 { return false }
+    let id = env("LULABYE_GRAPH_FD")
+    let gate = 0i32
+    if id.len()>0 {
+        if id.len()>7 { return false }
+        for i in 0..id.len() {
+            let ch = id.byte(i)
+            if ch<48 || ch>57 { return false }
+            gate=gate*10+(ch-48).to_i32()
+        }
+        if gate<3 || Files.lock_region(gate,1,0)!=0 { return false }
+    }
+    let ok = open_shaped_graph(blob,length,shape,mut request)
+    // MADV_DONTNEED drops clean pages without invalidating the read-only
+    // mapping. The driver can still fault them back in until close_request.
+    let _ = Files.advise(blob,size,4)
+    if gate!=0 && Files.lock_region(gate,0,0)!=0 { return false }
+    ok
+}
+
+fn medium_request(blob: u64, size: u64) -> [u64;7] needs { Inference, Files, std.sys.Env } {
+    let r: [u64;7] = [0;7]
+    if !import_graph(blob,size,[80,800,200,1025],mut r) {
+        close_request(r)
+        return [0;7]
+    }
+    r
+}
