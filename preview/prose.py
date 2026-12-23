@@ -4,7 +4,7 @@ import re
 
 from voting import align, vote, words
 
-WORD = re.compile(r"[A-Za-z0-9]+(?:['’][a-zA-Z0-9]+)*")
+WORD = re.compile(r"\d+%|[A-Za-z0-9]+(?:['’][a-zA-Z0-9]+)*")
 MARK = re.compile(r"[,.!?]")
 END = (".", "?", "!")
 
@@ -156,7 +156,12 @@ def integer(phrase):
             if tail[:1] == ["and"]:
                 tail = tail[1:]
             b = integer(" ".join(tail)) if tail else 0
-            if a and a < (10 if scale == 100 else 1000) and b is not None and b < scale:
+            if (
+                a
+                and a < (100 if scale == 100 else 1000)
+                and b is not None
+                and b < scale
+            ):
                 return a * scale + b
             return None
     if len(parts) == 1:
@@ -272,7 +277,7 @@ def replacements(text, config):
     return re.sub(pattern, lambda m: lut[m[0].lower()], text, flags=re.IGNORECASE)
 
 
-FILLERS = {"um", "uh", "uhm", "umm", "uhh"}
+FILLERS = {"ah", "um", "uh", "uhm", "umm", "uhh"}
 INTRO = {"hi", "hey", "hello", "okay", "ok", "well", "yes", "no", "so", "thanks"}
 DAYS = {
     "monday",
@@ -320,6 +325,37 @@ def without_fillers(seq):
         after = seq[i + 1] if i + 1 < len(seq) else None
         if (
             t.key not in FILLERS
+            or (
+                t.key == "ah"
+                and not (
+                    before
+                    and after
+                    and before.mark == ","
+                    and t.mark == ","
+                    and before.key
+                    in {
+                        "that",
+                        "because",
+                        "if",
+                        "and",
+                        "but",
+                        "so",
+                        "to",
+                        "i",
+                        "we",
+                        "they",
+                        "you",
+                        "he",
+                        "she",
+                        "was",
+                        "is",
+                        "can",
+                        "should",
+                        "would",
+                        "could",
+                    }
+                )
+            )
             or t.text.isupper()
             or (
                 before
@@ -418,6 +454,150 @@ def correct(seq):
             out.append(seq[i])
             i += 1
     return out
+
+
+HOURS = set(ONES[1:13]) | {str(i) for i in range(1, 13)}
+MODALS = {"should", "could", "would", "might", "must", "will"}
+TECH = {
+    "cpu",
+    "gpu",
+    "npu",
+    "processor",
+    "inference",
+    "openai",
+    "github",
+    "intel",
+    "accelerator",
+    "driver",
+    "linux",
+}
+
+
+def appointment_hour(sentence):
+    """Return the index of the only unambiguous hour in the previous sentence."""
+    keys = [t.key for t in sentence]
+    values = [i for i, k in enumerate(keys) if k in DIGITS or k.isdecimal()]
+    if len(values) != 1:
+        return None
+    i = values[0]
+    if not i or keys[i - 1] != "at" or keys[i] not in HOURS:
+        return None
+    tail = " ".join(keys[i + 1 :])
+    if tail in {
+        "in the morning",
+        "in the afternoon",
+        "in the evening",
+        "at night",
+        "oclock",
+        "am",
+        "pm",
+    }:
+        return i
+    appointments = {
+        "meet",
+        "meeting",
+        "call",
+        "start",
+        "starts",
+        "arrive",
+        "leave",
+        "dinner",
+        "lunch",
+        "appointment",
+    }
+    if not tail and appointments.intersection(keys[:i]):
+        return i
+    return None
+
+
+def revise_time(seq):
+    """Apply only a standalone 'make that four' after a complete statement."""
+    out = []
+    start = 0
+    i = 0
+    while i < len(seq):
+        if out and out[-1].mark == "." and seq[i].key in {"actually", "make"}:
+            cue = i + int(seq[i].key == "actually" and seq[i].mark in ("", ",", "."))
+            repair = seq[cue : cue + 3]
+            if (
+                len(repair) == 3
+                and [t.key for t in repair[:2]] == ["make", "that"]
+                and not any(t.mark for t in repair[:2])
+                and repair[2].key in HOURS
+                and (
+                    repair[2].mark == "."
+                    or (not repair[2].mark and cue + 3 == len(seq))
+                )
+            ):
+                hour = appointment_hour(out[start:])
+                if hour is not None:
+                    out[start + hour] = Token(
+                        repair[2].text.lower(), out[start + hour].mark
+                    )
+                    i = cue + 3
+                    continue
+        if out and out[-1].mark in END:
+            start = len(out)
+        out.append(seq[i])
+        i += 1
+    return out
+
+
+def repair_boundaries(seq):
+    """Keep a relative clause attached to a question, and separate a new statement."""
+    out = []
+    start = 0
+    for i, t in enumerate(seq):
+        if (
+            out
+            and out[-1].mark == "?"
+            and out[-1].key in {"else", "anything", "something", "anyone"}
+            and t.key in {"i", "you", "we", "they"}
+            and i + 1 < len(seq)
+            and seq[i + 1].key in MODALS
+        ):
+            end = next((u.mark for u in seq[i + 1 : i + 15] if u.mark in END), None)
+            if end == "?":
+                out[-1] = Token(out[-1].text)
+                if t.key != "i":
+                    t = Token(t.text.lower(), t.mark)
+        if out and out[-1].mark in END:
+            start = i
+        if (
+            i - start >= 3
+            and t.key in {"thats", "its", "heres"}
+            and t.text[0].isupper()
+            and out[-1].key in {"dollar", "dollars", "euro", "euros", "percent"}
+            and not out[-1].mark
+        ):
+            out[-1] = Token(out[-1].text, ".")
+            start = i
+        out.append(t)
+    return out
+
+
+def repair_words(text):
+    # Keep genuine initials, names and code intact outside narrow contexts.
+    text = re.sub(
+        r"\bshoud\b(?= (?:we|I|you|they|he|she|it)\b)",
+        lambda m: "Should" if m[0][0].isupper() else "should",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(
+        r"\b(should|could|would|might|must|will) e (?=[a-z]+ing\b)",
+        r"\1 be ",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(r"\bcorrecty\b", "correctly", text, flags=re.IGNORECASE)
+    text = re.sub(
+        r"\b((?:push|pushed|pushing|commit|upload|publish) (?:[\w']+ ){0,5}to )geub\b",
+        r"\1GitHub",
+        text,
+        flags=re.IGNORECASE,
+    )
+    return text
 
 
 def starts_turn(current, seq, i):
@@ -533,10 +713,17 @@ def render(seq, config=None, raw=False):
     repairs = config.get("self_correct", True)
     if not all(type(v) is bool for v in (cap, punct, fillers, repairs)):
         raise ValueError("Invalid formatting settings")
+    spelling = config.get("repair_spelling", True)
+    if type(spelling) is not bool:
+        raise ValueError("Invalid spelling setting")
+    if punct:
+        seq = repair_boundaries(seq)
     if fillers and any(t.key in FILLERS for t in seq):
         seq = without_fillers(seq)
     if repairs and any(t.key in REPAIR_STARTS for t in seq):
         seq = correct(seq)
+        if any(t.key == "make" for t in seq):
+            seq = revise_time(seq)
     paragraphs = []
     sentences = []
     current = []
@@ -547,6 +734,27 @@ def render(seq, config=None, raw=False):
         phrase = " ".join(current).rstrip(",")
         if cap:
             phrase = phrase[0].upper() + phrase[1:]
+        if spelling:
+            phrase = repair_words(phrase)
+        if punct:
+            phrase = re.sub(
+                r"(?<!,) (or (?:should|could|would|will) (?:we|you|they|I)\b)",
+                r", \1",
+                phrase,
+            )
+            phrase = re.sub(
+                r"(?<!,) and (I (?:wanted|thought|decided|needed)\b)",
+                r", and \1",
+                phrase,
+            )
+            phrase = re.sub(
+                r"(?i)\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday), at ",
+                r"\1 at ",
+                phrase,
+            )
+            phrase = re.sub(
+                r"\b(correctly|working|ready|okay) right$", r"\1, right", phrase
+            )
         phrase = replacements(quantities(phrase), config)
         if punct:
             phrase = re.sub(
@@ -583,6 +791,18 @@ def render(seq, config=None, raw=False):
     while i < len(seq):
         token = seq[i]
         key = token.key
+        if (
+            spelling
+            and token.text == "MP"
+            and i
+            and seq[i - 1].key in {"the", "our", "my"}
+            and any(x.key in TECH for x in seq[max(0, i - 15) : i + 8])
+            and re.match(
+                r"(?:(?:is|was) )?(?:working|running|enabled|available|detected|driver|inference)\b",
+                " ".join(x.key for x in seq[i + 1 : i + 3]),
+            )
+        ):
+            token = Token("NPU", token.mark)
         if (
             key == "new"
             and (
@@ -652,3 +872,15 @@ def render(seq, config=None, raw=False):
     if style == "chat" and len(seq) <= 8 and not any(t.mark in END for t in seq[:-1]):
         return text.removesuffix(".")
     return text
+
+
+def typing_text(text, settings):
+    """Represent paragraph boundaries without typing a Return key."""
+    mode = settings.get("paragraph_separator", "unicode")
+    if (
+        mode not in ("unicode", "space")
+        or not text
+        or not text.replace("\n\n", " ").isprintable()
+    ):
+        raise ValueError("Invalid typed text or paragraph setting")
+    return text.replace("\n\n", "\u2029" if mode == "unicode" else " ")

@@ -4,6 +4,13 @@ body{background:#151518;color:#eee9e4;font:17px/1.6 system-ui;margin:0 auto;max-
 </style>
 <header><small>LULABYE  /  BLOOD  /  ENGINEERING NOTES</small><h1>Inside the Blood transcription engines</h1><p>From individual kernels to complete speech recognition. Phases 23–27 included local DeepSeek trials through pi-wave. Phases 27.5 through 40 were implemented directly, without DS4 or pi-wave. Phase 40 compares the Small and Medium releases across 146 readers and checks a public subset against Superwhisper Cloud.</p></header>
 <!-- newest -->
+<article id="63"><small>63 &nbsp; / &nbsp; DICTATION REPAIRS</small>
+<h2>“Actually, make that four” can revise an earlier time</h2>
+<p>A short correction can now change the hour in the preceding sentence while preserving the day and time of day. The formatter leaves competing times and longer revisions alone. It also recognizes spoken hundreds such as “twelve hundred dollars”, removes some mid-sentence “ah” hesitations, and can rejoin a question split before a relative clause.</p>
+<p>Spelling repairs use surrounding words to disambiguate technical terms. They can still guess wrong. The raw and code paths skip these rules. All seven text cases passed, including a reconstruction of the spoken paragraph command. These tests replay text and cannot establish how well a microphone recording will be recognized.</p>
+<h2>Paragraphs without Enter</h2>
+<p>Direct typing sends U+2029 between paragraphs. In private Wayland tests the terminal received the separator without Return or a clipboard change. Apps differ in how they display this character. Clipboard mode preserves two newline characters. To restore spaces during typing, set <code>paragraph_separator = "space"</code> above the vocabulary replacements.</p>
+<p>Both modes passed two-minute file, typing, clipboard and detached recording tests. On the 15 public spoken requests, Fast kept 14 word errors and 80.0% punctuation F1. Accurate kept 15 errors and 76.0%. The recognition models are unchanged. Version 63 is active with Accurate selected. Run <code>bash preview/upgrade-user.sh --rollback</code> from the project to restore version 62.</p></article>
 <article id="62"><small>59–62 &nbsp; / &nbsp; CONVERSATIONAL DICTATION</small>
 <h2>Follow-up questions get their own sentences</h2>
 <p>“We finished early, could you review it.” now becomes “We finished early. Could you review it?” The formatter recognizes question tags and preserves conditions such as “If you’re free, can you call?”</p>

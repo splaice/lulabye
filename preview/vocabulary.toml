@@ -3,6 +3,8 @@ capitalize = true
 punctuate = true
 remove_fillers = true
 self_correct = true
+repair_spelling = true
+paragraph_separator = "unicode"
 style = "prose"
 
 # Case-insensitive whole phrases. The longest matching phrase wins.

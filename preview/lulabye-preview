@@ -87,10 +87,11 @@ def process(args, path, fds=(), warm=None):
     if not text or not text.replace("\n\n", " ").isprintable():
         raise ValueError
     if args.type:
-        # Sending an Enter key could submit a terminal command.
+        from prose import typing_text
+
         sp.run(
             ["wtype", "-"],
-            input=text.replace("\n\n", " ").encode(),
+            input=typing_text(text, settings or {}).encode(),
             check=True,
             timeout=30,
         )

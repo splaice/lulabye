@@ -78,7 +78,7 @@ def main():
             for name, seq, prior in [
                 ("Fast", restore(a), a),
                 ("Context vote (54)", restore(a, b, c), v),
-                ("Accurate (62)", restore(a, b, d), w),
+                ("Accurate (63)", restore(a, b, d), w),
             ]:
                 raw = render(seq, raw=True)
                 assert words(raw) == words(prior), (raw, prior)

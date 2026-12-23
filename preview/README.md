@@ -10,9 +10,9 @@ source revisions, conversion steps, test inputs and model preparation.
 From the repo root after building the local archive, run
 
 ```sh
-mkdir -p .build/preview-62
-bsdtar -xf dist/lulabye-preview-0.1.0-62-x86_64.pkg.tar.zst -C .build/preview-62
-app="$PWD/.build/preview-62/usr/bin/lulabye-preview"
+mkdir -p .build/preview-63
+bsdtar -xf dist/lulabye-preview-0.1.0-63-x86_64.pkg.tar.zst -C .build/preview-63
+app="$PWD/.build/preview-63/usr/bin/lulabye-preview"
 "$app" file .build/quality/audio/237-134500-0027.wav
 "$app" file .build/quality/audio/237-134500-0027.wav --mode accurate
 ```
@@ -27,8 +27,10 @@ Set LULABYE_MODE=accurate or pass --mode accurate on the command that
 starts capture. The foreground commands hold, toggle, start and stop
 share the stable worker's runtime locks. Run start in the background
 and stop in another shell for clipboard output. Use --type on the
-starting command for focused-window delivery. Paragraphs become spaces
-when typed to avoid sending Enter. Audio stays in anonymous memory.
+starting command for focused-window delivery. Typed paragraphs use a Unicode
+paragraph separator (U+2029). Some apps show a space or an unsupported
+character instead. Set `paragraph_separator = "space"` to flatten breaks.
+Clipboard delivery retains two newlines. Neither mode presses Enter. Audio stays in anonymous memory.
 Use 16 kHz mono input, 0.25 to 120 seconds.
 
 Say “new paragraph” between thoughts. The heuristic can misinterpret
@@ -70,7 +72,7 @@ check, not an independent estimate of dictation quality.
 The Omarchy adapter defaults to Accurate and types into the focused window.
 The separate launcher defaults to Fast. With the stable lulabye provider
 active, install the extracted build for the current account using
-`bash preview/install-user.sh .build/preview-62/usr/lib/lulabye-preview`.
+`bash preview/install-user.sh .build/preview-63/usr/lib/lulabye-preview`.
 This adds two commands in ~/.local/bin and selects lulabye-preview. Switch
 back with `omarchy dictation use lulabye`. The standalone stable launcher
 and any bindings that invoke it directly are unchanged.
@@ -99,7 +101,24 @@ into symbols. It skips prose punctuation and speech repairs. It cannot
 recover exact identifier casing. Styles are explicit and use no window
 inspection. Clipboard output preserves new paragraphs.
 
-To update an active version 58 user preview, run
-`bash preview/upgrade-user.sh .build/preview-62/usr/lib/lulabye-preview`.
+To update an active version 62 user preview, run
+`bash preview/upgrade-user.sh .build/preview-63/usr/lib/lulabye-preview`.
 The previous install remains on disk. Use
 `bash preview/upgrade-user.sh --rollback` to point both commands back to it.
+
+
+## Phase 63
+
+After a clear appointment time, “Actually. Make that four.” updates the
+hour in the preceding sentence. This leaves ambiguous times unchanged.
+Set `self_correct = false` to disable it. The formatter also handles
+spoken hundreds, some split questions and hesitation uses of “ah”.
+Set `repair_spelling = false` to disable the spelling rules. They use
+nearby technical terms for ambiguous initials and can still guess wrong.
+All these settings belong above the vocabulary's [replacements] table.
+Use --raw for text without formatter edits.
+
+Run `PYTHONPATH=preview python -m unittest discover -s quality` to include
+the seven phase 63 text cases. Set LULABYE_TEST_PARAGRAPHS=1 in the
+private Wayland test to replay a spoken paragraph command and check
+the exact UTF-8 delivered to the terminal.
