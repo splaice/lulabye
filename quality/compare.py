@@ -8,8 +8,12 @@ from collections import defaultdict
 from score import base, errors, words
 
 
-def compare(left, right, combined=False):
-    splits = ("", "validation-", "extra-", "validation-extra-") if combined else ("",)
+def compare(left, right, combined=False, fresh=False):
+    splits = ("", "validation-", "extra-", "validation-extra-") if combined else ()
+    if fresh:
+        splits += ("fresh-", "validation-fresh-")
+    if not splits:
+        splits = ("",)
     a, b = [
         [
             row
@@ -18,9 +22,10 @@ def compare(left, right, combined=False):
         ]
         for name in (left, right)
     ]
-    if combined:
-        if len(a) != 584 or len({row["id"] for row in a}) != 584:
-            raise ValueError("Expected 584 distinct recordings")
+    if combined or fresh:
+        count = 146 * len(splits)
+        if len(a) != count or len({row["id"] for row in a}) != count:
+            raise ValueError(f"Expected {count} distinct recordings")
     readers = defaultdict(lambda: [0, 0, 0])
     if len(a) != len(b):
         raise ValueError("Unequal sample sizes")
@@ -32,9 +37,11 @@ def compare(left, right, combined=False):
         row[0] += len(ref)
         row[1] += errors(ref, words(x["hyp"]))
         row[2] += errors(ref, words(y["hyp"]))
-    if combined:
+    if combined or fresh:
         total, before, after = map(sum, zip(*readers.values()))
-        print(f"{len(readers)} readers, {total} words, {left} {before} vs {right} {after}")
+        print(
+            f"{len(readers)} readers, {total} words, {left} {before} vs {right} {after}"
+        )
     rng = random.Random(36)
     delta = []
     for _ in range(10000):
@@ -51,4 +58,8 @@ def compare(left, right, combined=False):
 
 
 if __name__ == "__main__":
-    compare(*sys.argv[1:3], combined="--combined" in sys.argv[3:])
+    compare(
+        *sys.argv[1:3],
+        combined="--combined" in sys.argv[3:],
+        fresh="--fresh" in sys.argv[3:],
+    )

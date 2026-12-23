@@ -4,6 +4,18 @@ body{background:#151518;color:#eee9e4;font:17px/1.6 system-ui;margin:0 auto;max-
 </style>
 <header><small>LULABYE  /  BLOOD  /  ENGINEERING NOTES</small><h1>Inside the Blood transcription engines</h1><p>From individual kernels to complete speech recognition. Phases 23–27 included local DeepSeek trials through pi-wave. Phases 27.5 through 40 were implemented directly, without DS4 or pi-wave. Phase 40 compares the Small and Medium releases across 146 readers and checks a public subset against Superwhisper Cloud.</p></header>
 <!-- newest -->
+<article id="48"><small>48 &nbsp; / &nbsp; NEURAL RESCORING</small><h2>A small gain on new recordings</h2>
+<p>ELECTRA Small reduced word errors from 243 to 236 on 292 previously unused recordings. These were new sentences from the same 146 readers. The estimated improvement on 6,147 words was 0.11 percentage points. The 95% paired reader interval ran from −0.07 to +0.32 points, so the fresh sample leaves the size and direction of the effect uncertain.</p>
+<table><thead><tr><th>Word errors</th><th>Context</th><th>Neural</th><th>Guarded</th></tr></thead><tbody>
+<tr><td>Existing 584</td><td>446</td><td>432</td><td>441</td></tr>
+<tr><td>Fresh 292</td><td>243</td><td>236</td><td>238</td></tr>
+<tr><td>All 876</td><td>689</td><td>668</td><td>679</td></tr>
+<tr><td>Noise probes</td><td>197</td><td>188</td><td>186</td></tr>
+</tbody></table>
+<p>Across 17,889 words, the error rate fell from 3.85% to 3.73%. This includes the 146 clips used to choose the weight. Noise probes reuse public sentences and are separate. Both neural versions made 14 errors on the 20 shared clips, compared with 15 previously and 8 for Superwhisper Cloud. This small subset was part of selection. No recordings were uploaded.</p>
+<h2>What changed in the transcript</h2>
+<p>The neural scorer uses the words on both sides of a choice within a chunk. It corrected “from the last of both the girls” to “from the last for both the girls”. It also changed “whole” to “hu” and “there” to “sta”. Blocking replacements with unlisted or much rarer words prevented those two changes but lost some useful corrections. The scorer cannot recover words missing from every candidate.</p>
+<p>We compiled a 28.8 MB graph and ran it on the Intel NPU. On the 20 shared clips the guarded step added a median 6.8 ms with a warm helper or 49.0 ms with a new process. A helper holding both model requests peaked at 123.7 MB while scoring text. These measurements exclude Python, driver memory and desktop delivery. This is a benchmark prototype. The installed application remains unchanged.</p></article>
 <article id="47"><small>47 &nbsp; / &nbsp; CONTEXT SCORING</small><h2>Most of the gain came from searching more alternatives and scoring individual words</h2>
 <p>On 584 public recordings from 146 readers, the new offline decoder made 446 word errors in 11,742 words. The spelling decoder made 460 and the installed version made 483. The word error rate fell from 4.11% to 3.80%. Harder speech accounted for 13 of the 14 fewer errors compared with the spelling decoder.</p>
 <table><thead><tr><th>Errors</th><th>Installed</th><th>Spelling</th><th>Context</th><th>Cloud</th></tr></thead><tbody>

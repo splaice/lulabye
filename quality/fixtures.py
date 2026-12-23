@@ -14,7 +14,10 @@ audio.mkdir(exist_ok=True)
 splits = []
 validation = "--validation" in sys.argv
 extra = "--extra" in sys.argv
-offset = 2 if extra else 0
+fresh = "--fresh" in sys.argv
+if fresh and extra:
+    raise SystemExit("Choose one sample")
+offset = 4 if fresh else 2 if extra else 0
 prefix = "validation-" if validation else ""
 digests = [
     ("clean", "7113aa4c3cf963fb54697145719a7725f984c8836d1c494a554cbb9f1a017df0"),
@@ -82,8 +85,8 @@ rows = [r for pair in zip(*splits) for r in pair] + splits[0][66:]
 if validation:
     original = json.loads((base / "manifest.json").read_text())
     assert {r["reader"] for r in rows}.isdisjoint(r["reader"] for r in original)
-if extra:
-    earlier = json.loads((base / (prefix+"manifest.json")).read_text())
+for previous in ("", "extra-")[: offset // 2]:
+    earlier = json.loads((base / (prefix + previous + "manifest.json")).read_text())
     assert {r["id"] for r in earlier}.isdisjoint(r["id"] for r in rows)
-    prefix += "extra-"
+prefix += "fresh-" if fresh else "extra-" if extra else ""
 (base / (prefix + "manifest.json")).write_text(json.dumps(rows, indent=2))

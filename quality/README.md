@@ -151,3 +151,71 @@ reader bootstrap interval for the gain from adding word pairs was −0.01
 to +0.06 percentage points. This experiment does not establish a benefit
 from pairs on unseen recordings. The 160 separate noise probes gave 197
 errors for both lexicon and context, compared with 208 for greedy.
+
+## Neural rescoring experiment
+
+The benchmark scores public CTC alternatives with [ELECTRA Small](https://huggingface.co/google/electra-small-discriminator/tree/fa8239aadc095e9164941d05878b98afe9b953c3).
+It runs outside the installed product. The temporary Blood probe emits candidates
+for the hashed fixtures, and only its diagnostic copy allows allocations for
+formatting scores. It checks every transcript against the normal context worker.
+No private audio or live microphone is used. Keep the generated files local.
+
+First reproduce the context results above. Use Python 3.12 with the local
+OpenVINO SDK and NumPy. Model preparation requires network access. All
+inference runs locally on the Intel NPU. Recompile the graph for the target driver.
+
+```bash
+set -e
+q=.build/quality/electra
+mkdir -p "$q"
+rev=fa8239aadc095e9164941d05878b98afe9b953c3
+for f in vocab.txt flax_model.msgpack; do
+    curl -fsSL "https://huggingface.co/google/electra-small-discriminator/resolve/$rev/$f" -o "$q/$f"
+done
+uv pip install --target "$q/lib" --python 3.12 --no-deps msgpack==1.1.2
+export PYTHONPATH="sdk/python:$q/lib:quality"
+export LD_LIBRARY_PATH=sdk/runtime/lib/intel64:sdk/runtime/3rdparty/tbb/lib
+uv run --python 3.12 --with numpy==2.5.5 python quality/electra_graph.py
+g++ -std=c++17 -O2 -Isdk/runtime/include quality/electra.cpp -Lsdk/runtime/lib/intel64 -lopenvino -o "$q/infer"
+python3 quality/neural.py probe
+python3 quality/neural_candidates.py
+python3 quality/neural.py select
+python3 quality/neural.py evaluate
+uv run --python 3.12 --with pyarrow==27.0.0 python quality/fixtures.py --fresh
+uv run --python 3.12 --with pyarrow==27.0.0 python quality/fixtures.py --validation --fresh
+python3 quality/neural_candidates.py --fresh
+python3 quality/neural.py fresh
+python3 quality/test_neural.py
+python3 quality/compare.py contextual neural --fresh
+python3 quality/compare.py contextual neural --combined --fresh
+# Optional, verifies the saved Cloud comparison for the first 20 clips only
+python3 quality/neural.py timing
+```
+
+The scorer ranks only the existing equal-word-count candidates in each
+chunk. For each word it averages replacement logits over WordPiece tokens.
+It subtracts 0.4 times the sum of word averages from the previous score.
+We selected this weighting on 146 clips. If any alternative exceeds 46
+pieces, keep the previous choice for the entire chunk. None exceeded the
+limit in these tests. The optional guarded variant rejects an edit to an
+unlisted word or a drop of more than five frequency bins.
+
+| Word errors | Context | Neural | Guarded |
+|---|---:|---:|---:|
+| Existing 584 recordings | 446 | 432 | 441 |
+| Fresh 292 recordings | 243 | 236 | 238 |
+| All 876 recordings | 689 | 668 | 679 |
+| Separate 160 noise probes | 197 | 188 | 186 |
+| Shared 20 clips, Cloud scored 8 | 15 | 14 | 14 |
+
+The fresh clips are the fifth and sixth recordings per reader in hash order.
+The 95% paired reader interval for improvement on these 6,147 words was
+−0.07 to +0.32 percentage points. All 876 clips include the selection sample.
+The unguarded model introduced fragments such as “hu” for “whole”.
+The guard reduced these mistakes at a cost on the original recordings.
+
+On the shared sample, guarded rescoring added a median 6.8 ms with a warm
+helper and 49.0 ms with a fresh process for each request. This excludes
+acoustic decoding, table preparation and desktop delivery. A helper holding
+both model requests peaked at 123.7 MB while running the discriminator.
+This excludes Python and driver memory and does not measure a deployed worker.
