@@ -11,8 +11,9 @@ cp lulabye-dust 71-lulabye-npu.rules "$src/"
 cp packaging/arch/{NOTICE,vocabulary.toml,omarchy-install-dictation-lulabye} "$src/"
 cp .build/npu-ir/ctc/{tokens.txt,NPU.blob} "$src/ctc/"
 (cd "$src" && sha256sum ctc/{NPU.blob,tokens.txt} >model.sha256 && ./lulabye doctor)
+cp LICENSE "$src/LULABYE-LICENSE"
 cp .build/blood-sdk/LICENSE "$src/BLOOD-LICENSE"
-cp .build/blood-sdk/THIRD-PARTY-NOTICES.md "$src/"
+cp .build/blood-sdk/{THIRD-PARTY-NOTICES.md,UNICODE-LICENSE.txt} "$src/"
 export PKGDEST="$PWD/dist"
 tar -cf "$work/worker.tar" -C "$work" worker
 hash=$(sha256sum "$work/worker.tar")

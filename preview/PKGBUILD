@@ -3,7 +3,7 @@ pkgver=0.1.0
 pkgrel=66
 pkgdesc='Local Fast and Accurate English dictation preview for Intel NPU'
 arch=(x86_64)
-license=('LicenseRef-LulaBye-Local' 'LicenseRef-NVIDIA-NGC' 'Apache-2.0')
+license=('MIT' 'LicenseRef-NVIDIA-NGC' 'Apache-2.0')
 depends=(bash coreutils util-linux python glibc libgcc json-c intel-npu-driver level-zero-loader
          libsndfile wayland pipewire-audio wl-clipboard wtype)
 options=('!debug' '!lto' '!strip')

@@ -15,6 +15,7 @@ runtime="$work/runtime"
 mkdir -p dist "$runtime/medium/ctc" "$work/licenses"
 bash preview/stage.sh "$runtime"
 cp .build/blood-sdk/{LICENSE,THIRD-PARTY-NOTICES.md,UNICODE-LICENSE.txt} packaging/arch/NOTICE .build/quality/lex/context.*.LICENSE "$work/licenses/"
+cp LICENSE "$work/licenses/LULABYE-LICENSE"
 cp preview/README.md "$work/licenses/PREVIEW.md"
 export PKGDEST="$PWD/dist"
 tar -cf "$work/preview.tar" -C "$work" runtime licenses

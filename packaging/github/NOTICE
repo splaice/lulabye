@@ -1,0 +1,11 @@
+LulaBye 0.1.0-preview.66 — https://github.com/splaice/lulabye
+
+LulaBye's original code is MIT licensed. See the archive's top-level
+LICENSE. The LICENSE, THIRD-PARTY-NOTICES.md and UNICODE-LICENSE.txt
+in runtime/licenses cover Blood and its components.
+
+Setup downloads the OpenVINO SDK, Python dependencies, CMUdict,
+SymSpell dictionaries and model inputs from their upstream hosts.
+These have their own terms. See tools/models.py for the model sources.
+No dictionaries, model weights, tokens, NPU graphs, drivers or SDK
+are shipped. Do not redistribute your prepared installation.

@@ -1,5 +1,5 @@
-LulaBye 0.1.0 — local installation test build. No license for public
-distribution of LulaBye's own source code has been selected.
+LulaBye — local installation test build. Original code is MIT licensed.
+Do not redistribute this machine-specific package.
 
 English Conformer CTC Medium by NVIDIA, converted by csukuangfj.
 Original: https://catalog.ngc.nvidia.com/orgs/nvidia/teams/nemo/models/stt_en_conformer_ctc_medium

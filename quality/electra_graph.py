@@ -1,12 +1,14 @@
 """Build a fixed-size ELECTRA discriminator for the offline NPU experiment."""
 
 import hashlib
+from pathlib import Path
 
 import msgpack
 import numpy as np
 import openvino as ov
-from neural_candidates import work
 from openvino import opset13 as op
+
+work = Path(".build/quality/electra")
 
 BATCH, LENGTH = 8, 48
 

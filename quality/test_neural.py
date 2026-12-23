@@ -11,6 +11,17 @@ from score import base
 
 
 class NeuralTest(unittest.TestCase):
+    def setUp(self):
+        # Keep unit checks runnable without distributing third-party data.
+        if not (work / "vocab.txt").exists():
+            vocab = {"hello": 7592, "world": 2088, "one": 1, "two": 2,
+                     "it": 3, "'": 4, "s": 5, "word": 6}
+            self.enterContext(patch("electra_runtime.vocabulary", return_value=vocab))
+            self.addCleanup(pieces.cache_clear)
+        if not (base / "lex/context").exists():
+            freq = {"whole": 8, "hu": 1, "there": 8, "of": 8, "for": 7}
+            self.enterContext(patch("neural.frequencies", return_value=freq))
+
     def test_protocol(self):
         for payload in ("", "incomplete", "CHUNK|one\ntwo", "CHUNK|one\nabc|two\none"):
             with self.assertRaises(ValueError):
@@ -39,6 +50,7 @@ class NeuralTest(unittest.TestCase):
         self.assertEqual(choose(choices, logits, 0.4, "guarded"), "whole")
         self.assertEqual(choose(choices, {"hu": [[-3.0]]}, 0.4, "raw"), "whole")
 
+    @unittest.skipUnless((work / "candidates.json").exists(), "requires saved benchmark predictions")
     def test_replay(self):
         seen = set()
         for split in splits + fresh:

@@ -1,3 +1,6 @@
+> For the public Blood binary and setup instructions, see [Installation](../README.md#installation).
+> This page describes a separate local Arch test package containing hardware-specific graphs.
+
 # LulaBye English punctuation preview
 
 Local testing only. Compiled for the development machine's Intel NPU and driver.
