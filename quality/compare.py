@@ -8,17 +8,33 @@ from collections import defaultdict
 from score import base, errors, words
 
 
-def compare(left, right):
-    a, b = [json.loads((base / (name + ".json")).read_text()) for name in (left, right)]
+def compare(left, right, combined=False):
+    splits = ("", "validation-", "extra-", "validation-extra-") if combined else ("",)
+    a, b = [
+        [
+            row
+            for split in splits
+            for row in json.loads((base / (split + name + ".json")).read_text())
+        ]
+        for name in (left, right)
+    ]
+    if combined:
+        if len(a) != 584 or len({row["id"] for row in a}) != 584:
+            raise ValueError("Expected 584 distinct recordings")
     readers = defaultdict(lambda: [0, 0, 0])
-    assert len(a) == len(b)
+    if len(a) != len(b):
+        raise ValueError("Unequal sample sizes")
     for x, y in zip(a, b):
-        assert x["sha256"] == y["sha256"] and x["text"] == y["text"]
+        if any(x[k] != y[k] for k in ("sha256", "text", "reader", "id")):
+            raise ValueError("Mismatched recording or reader")
         ref = words(x["text"])
         row = readers[x["reader"]]
         row[0] += len(ref)
         row[1] += errors(ref, words(x["hyp"]))
         row[2] += errors(ref, words(y["hyp"]))
+    if combined:
+        total, before, after = map(sum, zip(*readers.values()))
+        print(f"{len(readers)} readers, {total} words, {left} {before} vs {right} {after}")
     rng = random.Random(36)
     delta = []
     for _ in range(10000):
@@ -35,4 +51,4 @@ def compare(left, right):
 
 
 if __name__ == "__main__":
-    compare(*sys.argv[1:3])
+    compare(*sys.argv[1:3], combined="--combined" in sys.argv[3:])

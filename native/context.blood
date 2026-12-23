@@ -1,0 +1,40 @@
+namespace lulabye
+
+// LBC1 contains sorted newline-delimited ASCII keys with a score byte
+// before each key. Only load a table in the explicitly selected mode.
+fn context_header(data: [u8]) -> bool {
+    data.len() >= 8 && data[0] == 76 && data[1] == 66 && data[2] == 67 &&
+        data[3] == 49 && data[4] == 10 && data[data.len()-1] == 10
+}
+
+// Word count, number of unknowns and frequency support in twentieths
+// of a log unit. Adjacent pairs are looked up within one audio chunk.
+fn context_stats(table: [u8], text: [u8]) -> [u64;3] {
+    let stats: [u64;3] = [0;3]
+    let i: u64 = 0
+    let previous: u64 = 0
+    while i < text.len() {
+        if text[i] == 32 { i = i+1; continue }
+        let end = word_end(text,i)
+        let value = lookup_word(table,text[i..end],1)
+        if value == 0 { stats[1] = stats[1]+1 }
+        else { stats[2] = stats[2]+value-65 }
+        if stats[0] > 0 && lookup_word(table,text[previous..end],1) != 0 {
+            stats[2] = stats[2]+10
+        }
+        stats[0] = stats[0]+1
+        previous = i
+        i = end
+    }
+    stats
+}
+
+// Greedy has score zero. Never trade word count for a frequent phrase.
+// On spelling repairs use only acoustic support and the unknown penalty.
+fn context_gain(base: [u64], alt: [u64], mass: f64) -> f64 {
+    if alt[0] != base[0] || alt[1] > base[1] || mass <= 0.0 { return 0.0 }
+    let acoustic = std.f64.ln(mass)
+    if acoustic < -4.0 { return 0.0 }
+    if alt[1] < base[1] { return acoustic+2.0*(base[1]-alt[1]).to_f64() }
+    acoustic+(alt[2].to_f64()-base[2].to_f64())/20.0
+}

@@ -90,3 +90,64 @@ clips informed the rule. The 160 noise probes reuse 80 sentences. The
 saved Cloud result was 8 errors. No Cloud result exists for the larger set.
 Only the first 20 original test clips match Cloud. Ignore the generic
 `paired20` label from score.py for other manifests.
+
+## Context scoring on the NPU worker
+
+Set `LULABYE_DECODE=context` and point `LULABYE_CONTEXT` at the generated
+table. The decoder keeps 24 prefixes and considers six nonblank extensions
+per frame. It uses one acoustic pass and no external service. Greedy stays
+the default. The installed 0.1.0-10 package predates this experiment.
+
+Use the previous section to prepare CMUdict, the desktop binary, control
+results and manifests. Run these commands from the project root.
+
+```bash
+q=.build/quality
+uv pip install --target "$q/lm" --no-deps symspellpy==6.9.0
+export LULABYE_CONTEXT="$PWD/$q/lex/context"
+python3 quality/context.py "$q/dict/cmudict/data" "$q/lm" "$LULABYE_CONTEXT"
+export LULABYE_CHECK_BUDGET=1
+for split in '' validation- extra- validation-extra- stress- validation-stress-; do
+    LULABYE_DECODE=context python3 quality/stress.py contextual ./lulabye-desktop "$split"
+done
+python3 quality/compare.py control contextual --combined
+python3 quality/compare.py strict contextual --combined
+# Same search and word scores with the adjacent pairs removed
+grep -v ' ' "$LULABYE_CONTEXT" > "$q/lex/unigram"
+for split in '' validation- extra- validation-extra-; do
+    LULABYE_CONTEXT="$PWD/$q/lex/unigram" LULABYE_DECODE=context \
+        python3 quality/stress.py unigram ./lulabye-desktop "$split"
+done
+python3 quality/compare.py unigram contextual --combined
+# Optional local timing and comparison using an existing cloud.json
+LULABYE_WORDS="$PWD/$q/lex/words" python3 quality/paired.py ./lulabye-desktop
+```
+
+The builder verifies the source hashes and copies the licenses alongside
+the 4,744,724-byte table. Keep these files together. The table contains
+153,577 spellings and 242,342 adjacent pairs. Its first line is LBC1.
+Subsequent lines contain an ASCII score byte starting at A for zero, then
+a lowercase key, sorted by key. The worker checks the header, trailing
+newline and 8 MiB size limit. Use only trusted generated tables.
+
+Each chunk starts with greedy as the fallback at zero. Candidate scores
+start with the log of their CTC mass relative to the best beam prefix.
+Reject values below −4, word count changes and increases in unknown words.
+Each unknown word removed adds 2 in place of frequency scoring. Otherwise
+add the change in summed word and pair scores divided by 20. Word scores
+are rounded log2 counts minus 16, floored at zero. Each listed adjacent
+pair scores 10. Only a positive gain changes the transcript.
+
+| Sample | Greedy | Lexicon | Words only, width 24 | Context, width 24 |
+|---|---:|---:|---:|---:|
+| Selection, 146 clips | 108 | 100 | 96 | 93 |
+| Remaining 438 clips | 375 | 360 | 353 | 353 |
+| All 584 clips | 483 | 460 | 449 | 446 |
+| Saved Cloud subset | 18 | 16 | 15 | 15 |
+
+Counts are word errors. The 20 Cloud clips are part of selection. Cloud
+made 8 errors. We used the first 146 clips to choose weights. The paired
+reader bootstrap interval for the gain from adding word pairs was −0.01
+to +0.06 percentage points. This experiment does not establish a benefit
+from pairs on unseen recordings. The 160 separate noise probes gave 197
+errors for both lexicon and context, compared with 208 for greedy.

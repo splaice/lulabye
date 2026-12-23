@@ -16,6 +16,8 @@ for row, saved in zip(rows, cloud, strict=True):
         raise SystemExit("Cloud sample mismatch")
 
 modes = ("greedy", "lex", "vote")
+if os.environ.get("LULABYE_CONTEXT"):
+    modes += ("context",)
 results = {mode: [] for mode in modes}
 os.environ.pop("LULABYE_NOISE", None)
 os.environ["LULABYE_CHECK_BUDGET"] = "1"

@@ -16,7 +16,7 @@ for f in blood/*.blood; do
   case "$f" in *tests.blood|*package.blood) continue;; esac
   sed '/^@export/d' "$f" >"$out/${f##*/}"
 done
-cp native/{files,audio,tokens,beam,shift,denoise,options,profile,worker}.blood native/package.lock npu/{inference,level_zero}.blood "$out/"
+cp native/{files,audio,tokens,beam,context,shift,denoise,options,profile,worker}.blood native/package.lock npu/{inference,level_zero}.blood "$out/"
 if [[ $binary == lulabye-desktop ]]; then
   cp native/{desktop,app,contracts_tests}.blood npu/desktop/*.blood "$out/"
 else

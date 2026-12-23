@@ -124,3 +124,45 @@ test "lexicon respects acoustic cutoff and keeps greedy IDs on rejection" {
     assert beam_rank(s,1,mut ids,[97,10],[120,98,97],[0,1,2,3],[98]) == 1
     assert ids[0] == 2
 }
+
+test "context reads scores and adjacent pairs without counting leading spaces" {
+    // Sorted records B a, K a b, D b with the score byte attached.
+    let table: [u8;11] = [66,97,10,75,97,32,98,10,68,98,10]
+    assert context_header([76,66,67,49,10,66,97,10])
+    assert !context_header([76,66,67,49,10,66,97])
+    assert !context_header([])
+    assert !context_header([76,66,67,50,10,66,97,10])
+    let s = context_stats(table,[32,97,32,98])
+    assert s[0] == 2 && s[1] == 0 && s[2] == 14
+    let t = context_stats(table,[98,32,97,32,120])
+    assert t[0] == 3 && t[1] == 1 && t[2] == 4
+    assert lookup_word([10],[97],1) == 0
+    assert lookup_word([33,97,10],[97],1) == 0
+}
+
+test "context keeps word count and discounts weak acoustic alternatives" {
+    let a: [u64;3] = [2,1,10]
+    assert context_gain(a,[1,0,99],1.0) == 0.0
+    assert context_gain(a,[2,2,99],1.0) == 0.0
+    assert context_gain(a,[2,1,20],0.8) > 0.0
+    assert context_gain(a,[2,1,20],0.4) < 0.0
+    assert context_gain(a,[2,0,99],0.1) < 0.0
+    assert context_gain(a,[2,0,0],0.5) > 0.0
+    assert context_gain(a,[2,0,99],0.001) == 0.0
+}
+
+test "context selects the supported pair when the audio is close" {
+    let table: [u8;14] = [65,97,10,75,97,32,99,10,65,98,10,65,99,10]
+    let pieces: [u8;5] = [97,32,98,32,99]
+    let s: [f32;2050] = [-40.0;2050]
+    let ids: [u32;2] = [0,1]
+    s[0] = 0.0
+    s[1026] = 0.0
+    s[1027] = -0.2
+    assert rank_prefixes(s,2,mut ids,table,pieces,[0,1,3,5],[97,32,98],true) == 2
+    assert ids[0] == 0 && ids[1] == 2
+    ids[1] = 1
+    s[1027] = -0.8
+    assert rank_prefixes(s,2,mut ids,table,pieces,[0,1,3,5],[97,32,98],true) == 3
+    assert ids[1] == 1
+}

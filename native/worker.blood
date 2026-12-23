@@ -43,7 +43,9 @@ pub fn transcribe(blob: u64, size_bytes: u64, tokens: [u8], recorded: u64, mut a
     let beam = env("LULABYE_DECODE") == "beam"
     let shifted = env("LULABYE_DECODE") == "vote"
     let lex = env("LULABYE_DECODE") == "lex"
-    let words = if lex { read_file(env("LULABYE_WORDS"),2097152) } else { Vec.filled(0,0u8) }
+    let contextual = env("LULABYE_DECODE") == "context"
+    let words = if contextual { read_file(env("LULABYE_CONTEXT"),8388608) } else if lex { read_file(env("LULABYE_WORDS"),2097152) } else { Vec.filled(0,0u8) }
+    if contextual && !context_header(words) { return 0 }
     if lex && words.len() < 2 { return 0 }
     let allocations = std.perf.heap_allocs()
     while pos < samples {
@@ -68,9 +70,10 @@ pub fn transcribe(blob: u64, size_bytes: u64, tokens: [u8], recorded: u64, mut a
         let chunk: [u8; 16384] = [0; 16384]
         let len = assemble(ids[0..n], pieces[0..offsets[1025]], offsets, mut chunk)
         if len > chunk.len() { return 0 }
-        if lex && n > 0 && has_unknown(words,chunk[0..len]) {
+        if n > 0 && (contextual || (lex && has_unknown(words,chunk[0..len]))) {
             let rows = (count+3)/4
-            let candidate = beam_rank(scores,rows,mut ids,words,pieces[0..offsets[1025]],offsets,chunk[0..len])
+            let table = if contextual { words[5..words.len()] } else { words[0..words.len()] }
+            let candidate = rank_prefixes(scores,rows,mut ids,table,pieces[0..offsets[1025]],offsets,chunk[0..len],contextual)
             if candidate <= rows {
                 len = assemble(ids[0..candidate],pieces[0..offsets[1025]],offsets,mut chunk)
                 if len > chunk.len() { return 0 }

@@ -8,11 +8,16 @@ fn beam_decode(scores: [f32], rows: u64, mut out: [u32]) -> u64 {
 }
 
 fn beam_rank(scores: [f32], rows: u64, mut out: [u32], words: [u8], pieces: [u8], offsets: [u64], original: [u8]) -> u64 {
+    rank_prefixes(scores,rows,mut out,words,pieces,offsets,original,false)
+}
+
+fn rank_prefixes(scores: [f32], rows: u64, mut out: [u32], words: [u8], pieces: [u8], offsets: [u64], original: [u8], contextual: bool) -> u64 {
+    let width: u64 = if contextual { 24 } else { 6 }
     if rows == 0 || rows > 200 || scores.len() < rows*1025 || out.len() < rows { return 0 }
-    let path: [u32;2400] = [0;2400]
-    let lens: [u64;12] = [0;12]
-    let blank: [f64;6] = [0.0;6]
-    let label: [f64;6] = [0.0;6]
+    let path: [u32;9600] = [0;9600]
+    let lens: [u64;48] = [0;48]
+    let blank: [f64;24] = [0.0;24]
+    let label: [f64;24] = [0.0;24]
     blank[0] = 1.0
     let active: u64 = 1
     let bank: u64 = 0
@@ -31,10 +36,10 @@ fn beam_rank(scores: [f32], rows: u64, mut out: [u32], words: [u8], pieces: [u8]
         }
         let peak = if row[1024] > row[top[0]] { row[1024] } else { row[top[0]] }
         let gap = std.f64.exp((row[1024]-peak).to_f64())
-        let parent: [u64;42] = [0;42]
-        let token: [u64;42] = [1024;42]
-        let b: [f64;42] = [0.0;42]
-        let l: [f64;42] = [0.0;42]
+        let parent: [u64;168] = [0;168]
+        let token: [u64;168] = [1024;168]
+        let b: [f64;168] = [0.0;168]
+        let l: [f64;168] = [0.0;168]
         let total = active
         for i in 0..active {
             parent[i] = i
@@ -73,10 +78,10 @@ fn beam_rank(scores: [f32], rows: u64, mut out: [u32], words: [u8], pieces: [u8]
                 }
             }
         }
-        let next = 6-bank
+        let next = width-bank
         let scale: f64 = 0.0
         active = 0
-        for rank in 0..6 {
+        for rank in 0..width {
             let winner: u64 = 0
             for i in 1..total {
                 if b[i]+l[i] > b[winner]+l[winner] { winner = i }
@@ -102,7 +107,27 @@ fn beam_rank(scores: [f32], rows: u64, mut out: [u32], words: [u8], pieces: [u8]
         if active == 0 { return 0 }
         bank = next
     }
-    if words.len() > 0 {
+    if contextual {
+        let base = context_stats(words,original)
+        let text: [u8;16384] = [0;16384]
+        let high: f64 = 0.0
+        let winner = active
+        for i in 0..active {
+            let mass = blank[i]+label[i]
+            if mass < std.f64.exp(-4.0) { break }
+            let start = (bank+i)*200
+            let size = assemble(path[start..(start+lens[bank+i])],pieces,offsets,mut text)
+            if size > text.len() { continue }
+            let stats = context_stats(words,text[0..size])
+            let gain = context_gain(base,stats,mass)
+            if gain > high {
+                high = gain
+                winner = i
+            }
+        }
+        if winner == active { return rows+1 }
+        bank = bank+winner
+    } else if words.len() > 0 {
         // Candidates are sorted by mass relative to the leading prefix.
         // Require at least 5% of that mass and preserve recognized words.
         let text: [u8;16384] = [0;16384]
@@ -125,6 +150,12 @@ fn beam_rank(scores: [f32], rows: u64, mut out: [u32], words: [u8], pieces: [u8]
 
 // Lower bound search on newline-delimited, sorted ASCII spellings.
 fn known_word(words: [u8], word: [u8]) -> bool {
+    lookup_word(words,word,0) != 0
+}
+
+// A plain list returns 1 on a match. A scored list returns the ASCII
+// score byte. Zero denotes a miss in either format.
+fn lookup_word(words: [u8], word: [u8], prefix: u64) -> u64 {
     let lo: u64 = 0
     let hi = words.len()
     while lo < hi {
@@ -132,16 +163,21 @@ fn known_word(words: [u8], word: [u8]) -> bool {
         while start > lo && words[start-1] != 10 { start = start-1 }
         let end = start
         while end < hi && words[end] != 10 { end = end+1 }
+        if end-start <= prefix { return 0 }
+        let score = if prefix == 0 { 1u64 } else { words[start].to_u64() }
+        if prefix != 0 && (score < 65 || score > 90) { return 0 }
+        let record = start
+        start = start+prefix
         let i: u64 = 0
         while start+i < end && i < word.len() && words[start+i] == word[i] { i = i+1 }
-        if start+i == end && i == word.len() { return true }
+        if start+i == end && i == word.len() { return score }
         if i < word.len() && (start+i == end || words[start+i] < word[i]) {
             lo = end+1
         } else {
-            hi = start
+            hi = record
         }
     }
-    false
+    0
 }
 
 fn word_end(text: [u8], start: u64) -> u64 {

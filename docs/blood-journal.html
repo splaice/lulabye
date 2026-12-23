@@ -4,6 +4,18 @@ body{background:#151518;color:#eee9e4;font:17px/1.6 system-ui;margin:0 auto;max-
 </style>
 <header><small>LULABYE  /  BLOOD  /  ENGINEERING NOTES</small><h1>Inside the Blood transcription engines</h1><p>From individual kernels to complete speech recognition. Phases 23–27 included local DeepSeek trials through pi-wave. Phases 27.5 through 40 were implemented directly, without DS4 or pi-wave. Phase 40 compares the Small and Medium releases across 146 readers and checks a public subset against Superwhisper Cloud.</p></header>
 <!-- newest -->
+<article id="47"><small>47 &nbsp; / &nbsp; CONTEXT SCORING</small><h2>Most of the gain came from searching more alternatives and scoring individual words</h2>
+<p>On 584 public recordings from 146 readers, the new offline decoder made 446 word errors in 11,742 words. The spelling decoder made 460 and the installed version made 483. The word error rate fell from 4.11% to 3.80%. Harder speech accounted for 13 of the 14 fewer errors compared with the spelling decoder.</p>
+<table><thead><tr><th>Errors</th><th>Installed</th><th>Spelling</th><th>Context</th><th>Cloud</th></tr></thead><tbody>
+<tr><td>Clean · 10 clips</td><td>4</td><td>3</td><td>3</td><td>4</td></tr>
+<tr><td>Harder · 10 clips</td><td>14</td><td>13</td><td>12</td><td>4</td></tr>
+<tr><td>All · 406 words</td><td>18</td><td>16</td><td>15</td><td>8</td></tr>
+</tbody></table>
+<p>The shared sample is small and was part of the 146 recordings used to select the scoring weights. We reused saved Cloud transcripts. The other 438 recordings scored 375 errors with the installed version, 360 with spelling and 353 with context. The 160 separate noise probes tied the spelling decoder at 197 errors.</p>
+<h2>How much did adjacent words help?</h2>
+<p>Blood ranks up to 24 alternatives per chunk from one NPU pass. It checks the frequency of each word and whether adjacent words appear together in a 4.7 MB local table. A candidate must keep the same word count and meet a minimum acoustic score. When it reduces unknown spellings, we ignore word frequencies so a common word like “window” has no extra advantage over “winter”.</p>
+<p>Removing word pairs raised the total from 446 to 449. All three extra errors came from the selection sample. The remaining 438 clips tied at 353 and the Cloud subset tied at 15. The 95% paired reader interval for the contribution of pairs ranged from −0.01 to +0.06 percentage points. These results leave the benefit of adjacent pairs uncertain.</p>
+<p>In two runs rotating decoder order, the median increase over greedy was 3.7 and 6.3 ms per file. Peak worker memory on two minutes of speech was 102.4 MB. Default behavior passed the exact reference tests. The new mode corrected “sideed” and “thirtyty” but also changed some synthetic speech without recovering the intended words. Known words can regress, including “too” becoming “to”. The experiment remains opt-in and the installed package is unchanged.</p></article>
 <article id="46"><small>46 &nbsp; / &nbsp; ENGLISH ACCURACY</small><h2>Two fewer errors on the Cloud comparison</h2>
 <p>On 20 identical public recordings, the optional local decoder made 16 word errors. The installed version made 18 and Superwhisper Cloud made 8. The local decoder corrected “esqui” to “esquire” and “windter” to “winter”. We reused the saved Cloud results. No audio left the machine in this round.</p>
 <table><thead><tr><th>Errors</th><th>Medium</th><th>Lexicon</th><th>Cloud</th></tr></thead><tbody>
