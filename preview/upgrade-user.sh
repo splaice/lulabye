@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Swap only links owned by the version 62 or 63 preview.
+# Swap only links owned by the version 63 or 64 preview.
 set -euo pipefail
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
 bin="$HOME/.local/bin"
-old="$data/lulabye-preview-62"
-new="$data/lulabye-preview-63"
+old="$data/lulabye-preview-63"
+new="$data/lulabye-preview-64"
 src=${1:?Pass the extracted usr/lib/lulabye-preview directory or --rollback}
 if [[ $src == --rollback ]]; then
   previous=$old

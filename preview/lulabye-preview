@@ -10,7 +10,7 @@ root = Path(__file__).resolve().parent
 sys.path.insert(0, str(root))
 
 
-def config(style=None):
+def config(style):
     import tomllib
 
     settings = tomllib.loads((root / "vocabulary.toml").read_text())
@@ -25,9 +25,7 @@ def config(style=None):
         custom = tomllib.loads(buf.decode())
         settings["replacements"].update(custom.pop("replacements", {}))
         settings.update(custom)
-    style = style or os.getenv("LULABYE_STYLE")
-    if style:
-        settings["style"] = style
+    settings["style"] = style
     return settings
 
 
@@ -58,9 +56,11 @@ def process(args, path, fds=(), warm=None):
                 stdout=sp.PIPE,
                 stderr=sp.DEVNULL,
             )
-        from prose import render, restore
+        from prose import faithful, render, restore
 
-        settings = None if args.raw else (args.settings if warm else config(args.style))
+        settings = (
+            (args.settings if warm else config(args.style)) if args.style else None
+        )
 
         def receive(name):
             p = jobs[name]
@@ -74,24 +74,29 @@ def process(args, path, fds=(), warm=None):
 
             medium = rescore(receive("medium"))
             seq = restore(receive("fastconformer"), receive("parakeet"), medium)
-            text = render(seq, settings, args.raw)
+            text = render(seq, settings, raw=not args.style)
         else:
             fast = receive("fastconformer")
-            text = fast if args.raw else render(restore(fast), settings)
+            text = render(restore(fast), settings) if args.style else fast
     finally:
         for p in jobs.values():
             if p.poll() is None:
                 p.kill()
             p.wait()
             p.stdout.close()
-    if not text or not text.replace("\n\n", " ").isprintable():
+    if (
+        not text
+        or not (text if not args.style else text.replace("\n\n", " ")).isprintable()
+    ):
         raise ValueError
+    if not args.raw and not args.style:
+        text = faithful(text)
     if args.type:
         from prose import typing_text
 
         sp.run(
             ["wtype", "-"],
-            input=typing_text(text, settings or {}).encode(),
+            input=(text if not args.style else typing_text(text, settings)).encode(),
             check=True,
             timeout=30,
         )
@@ -128,7 +133,7 @@ def capture(args):
                         )
                     from prose import render, restore
 
-                    if not args.raw:
+                    if args.style:
                         args.settings = config(args.style)
                         # Compile the English patterns while the user speaks.
                         render(restore("hello"), args.settings)
@@ -178,17 +183,15 @@ def capture(args):
 def main():
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     if sys.argv[1:] == ["--fast-pipe"]:
-        from prose import render, restore
+        from prose import faithful
 
-        settings = config()
-        render(restore("hello"), settings)
         packet = sys.stdin.buffer.read(524291)
         if not packet.endswith(b"\n\0"):
             raise ValueError
-        text = render(restore(packet[:-2].decode()), settings)
-        if not text:
+        text = packet[:-2].decode()
+        if not text or not text.isprintable():
             raise ValueError
-        print(text)
+        print(faithful(text))
         return
     import argparse
 
@@ -200,11 +203,21 @@ def main():
         choices=["fast", "accurate"],
         default=os.getenv("LULABYE_MODE", "fast"),
     )
-    parser.add_argument("--style", choices=["prose", "chat", "email", "code"])
-    parser.add_argument("--raw", action="store_true")
+    parser.add_argument(
+        "--style",
+        choices=["prose", "chat", "email", "code"],
+        help="Opt into text rewriting for this invocation",
+    )
+    parser.add_argument(
+        "--raw",
+        action="store_true",
+        help="Keep recognized wording and model punctuation without sentence cleanup",
+    )
     parser.add_argument("--type", action="store_true")
     parser.add_argument("--device", choices=["CTC"])
     args = parser.parse_args()
+    if args.raw:
+        args.style = None
     if (args.command == "file") != (args.audio is not None) or args.mode not in (
         "fast",
         "accurate",

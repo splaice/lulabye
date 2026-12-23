@@ -4,7 +4,7 @@ import json
 import tomllib
 from pathlib import Path
 
-from prose import render, restore, tokens
+from prose import faithful, render, restore, tokens
 from score import base, errors, words
 from voting import align
 
@@ -78,11 +78,17 @@ def main():
             for name, seq, prior in [
                 ("Fast", restore(a), a),
                 ("Context vote (54)", restore(a, b, c), v),
-                ("Accurate (63)", restore(a, b, d), w),
+                ("Accurate (64)", restore(a, b, d), w),
             ]:
                 raw = render(seq, raw=True)
                 assert words(raw) == words(prior), (raw, prior)
-                for kind, h in [("raw", raw), ("formatted", render(seq, config))]:
+                default = faithful(raw)
+                assert words(default) == words(prior)
+                for kind, h in [
+                    ("raw", raw),
+                    ("default", default),
+                    ("optional prose", render(seq, config)),
+                ]:
                     totals.setdefault(name + " " + kind, []).append(
                         (rows[0]["text"], h)
                     )

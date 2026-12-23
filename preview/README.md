@@ -10,9 +10,9 @@ source revisions, conversion steps, test inputs and model preparation.
 From the repo root after building the local archive, run
 
 ```sh
-mkdir -p .build/preview-63
-bsdtar -xf dist/lulabye-preview-0.1.0-63-x86_64.pkg.tar.zst -C .build/preview-63
-app="$PWD/.build/preview-63/usr/bin/lulabye-preview"
+mkdir -p .build/preview-64
+bsdtar -xf dist/lulabye-preview-0.1.0-64-x86_64.pkg.tar.zst -C .build/preview-64
+app="$PWD/.build/preview-64/usr/bin/lulabye-preview"
 "$app" file .build/quality/audio/237-134500-0027.wav
 "$app" file .build/quality/audio/237-134500-0027.wav --mode accurate
 ```
@@ -27,18 +27,15 @@ Set LULABYE_MODE=accurate or pass --mode accurate on the command that
 starts capture. The foreground commands hold, toggle, start and stop
 share the stable worker's runtime locks. Run start in the background
 and stop in another shell for clipboard output. Use --type on the
-starting command for focused-window delivery. Typed paragraphs use a Unicode
-paragraph separator (U+2029). Some apps show a space or an unsupported
-character instead. Set `paragraph_separator = "space"` to flatten breaks.
-Clipboard delivery retains two newlines. Neither mode presses Enter. Audio stays in anonymous memory.
+starting command for focused-window delivery. Audio stays in anonymous memory.
 Use 16 kHz mono input, 0.25 to 120 seconds.
 
-Say “new paragraph” between thoughts. The heuristic can misinterpret
-literal phrases. --raw skips cleanup, number conversion and vocabulary.
-Fast returns its own text. Accurate still projects case and punctuation
-onto its word vote. The preview merges the default vocabulary with
-$XDG_CONFIG_HOME/lulabye/vocabulary.toml (normally ~/.config/lulabye)
-or the file specified by LULABYE_CONFIG.
+Both modes preserve the recognized words. Sentence case and punctuation
+are cleaned up only if the word sequence stays intact. Use --raw to
+keep the model punctuation as well.
+Accurate combines three hypotheses. Fast returns FastConformer's text.
+The speaker's hesitations, corrections and phrases like “new paragraph”
+are ordinary words. Recognition can still miss or mishear words.
 
 ## Rebuild and verify
 
@@ -72,7 +69,7 @@ check, not an independent estimate of dictation quality.
 The Omarchy adapter defaults to Accurate and types into the focused window.
 The separate launcher defaults to Fast. With the stable lulabye provider
 active, install the extracted build for the current account using
-`bash preview/install-user.sh .build/preview-63/usr/lib/lulabye-preview`.
+`bash preview/install-user.sh .build/preview-64/usr/lib/lulabye-preview`.
 This adds two commands in ~/.local/bin and selects lulabye-preview. Switch
 back with `omarchy dictation use lulabye`. The standalone stable launcher
 and any bindings that invoke it directly are unchanged.
@@ -81,44 +78,17 @@ The ELECTRA Small discriminator from google/electra-small-discriminator
 uses the model and vocabulary prepared in quality/README.md. The archive
 is local to this machine. Do not redistribute it.
 
-## Conversation and styles
+## Optional formatting
 
-Prose cleanup can split a follow-up question after a comma. It removes
-hesitations such as “um” and “uh” and handles interrupted pronouns.
-Explicit cues such as “I mean”, “make that”, “sorry” and “scratch that”
-can replace a single weekday, relative day, color or simple number with
-another of the same kind. Names and longer revisions are left alone.
-These are English heuristics. Use --raw for verbatim recognition or put
-`remove_fillers = false` or `self_correct = false` before [replacements]
-in the vocabulary file to disable either rule.
+Only an explicit CLI option such as `--style prose`, `--style chat`,
+`--style email` or `--style code` enables the old formatter and reads
+vocabulary replacements. `--raw` always wins. The default ignores previous
+style settings and vocabulary files, including for the Omarchy shortcut.
 
-Select a style with --style, LULABYE_STYLE or the top-level style setting,
-in that order of precedence. The default is prose. Chat omits the final
-period on a short message. Email separates a named greeting and sign-off
-when the model supplies the punctuation and name capitalization. Code
-turns spoken underscore, dot, slash, dash, open paren and close paren
-into symbols. It skips prose punctuation and speech repairs. It cannot
-recover exact identifier casing. Styles are explicit and use no window
-inspection. Clipboard output preserves new paragraphs.
-
-To update an active version 62 user preview, run
-`bash preview/upgrade-user.sh .build/preview-63/usr/lib/lulabye-preview`.
+To update an active version 63 user preview, run
+`bash preview/upgrade-user.sh .build/preview-64/usr/lib/lulabye-preview`.
 The previous install remains on disk. Use
 `bash preview/upgrade-user.sh --rollback` to point both commands back to it.
 
-
-## Phase 63
-
-After a clear appointment time, “Actually. Make that four.” updates the
-hour in the preceding sentence. This leaves ambiguous times unchanged.
-Set `self_correct = false` to disable it. The formatter also handles
-spoken hundreds, some split questions and hesitation uses of “ah”.
-Set `repair_spelling = false` to disable the spelling rules. They use
-nearby technical terms for ambiguous initials and can still guess wrong.
-All these settings belong above the vocabulary's [replacements] table.
-Use --raw for text without formatter edits.
-
-Run `PYTHONPATH=preview python -m unittest discover -s quality` to include
-the seven phase 63 text cases. Set LULABYE_TEST_PARAGRAPHS=1 in the
-private Wayland test to replay a spoken paragraph command and check
-the exact UTF-8 delivered to the terminal.
+Set LULABYE_TEST_VERBATIM=1 for the private Wayland test to check the
+exact text received from a replayed recognition result.

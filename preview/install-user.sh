@@ -2,7 +2,7 @@
 # Install an extracted preview for this account. Keep the stable package intact.
 set -euo pipefail
 src=${1:?Pass the extracted usr/lib/lulabye-preview directory}
-target="${XDG_DATA_HOME:-$HOME/.local/share}/lulabye-preview-63"
+target="${XDG_DATA_HOME:-$HOME/.local/share}/lulabye-preview-64"
 bin="$HOME/.local/bin"
 adapter=omarchy-dictation-lulabye-preview
 [[ $(omarchy default dictation) == lulabye ]]

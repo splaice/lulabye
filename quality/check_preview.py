@@ -6,16 +6,14 @@ import statistics
 import subprocess
 import sys
 import time
-import tomllib
 from pathlib import Path
 
-from prose import render, restore
+from prose import faithful, render, restore
 from punctuation import read, summarize
 from score import base, fixture
 
 exe = Path(sys.argv[1]).resolve()
 cfg = exe.parent / "vocabulary.toml"
-config = tomllib.loads(cfg.read_text())
 env = dict(os.environ, LULABYE_CONFIG=str(cfg))
 refs = Path("quality/punctuation.txt").read_text().splitlines()
 rows = read("cloud")
@@ -26,7 +24,8 @@ for mode in ("fast", "accurate"):
     for i, row in enumerate(rows):
         path = fixture(row)
         a, b, c = [src[i]["hyp"] for src in inputs]
-        expected = render(restore(a) if mode == "fast" else restore(a, b, c), config)
+        expected = a if mode == "fast" else render(restore(a, b, c), raw=True)
+        expected = faithful(expected)
         start = time.monotonic()
         hyp = subprocess.check_output(
             [exe, "file", path, "--mode", mode], env=env, text=True, timeout=15

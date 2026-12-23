@@ -1,6 +1,6 @@
 pkgname=lulabye-preview
 pkgver=0.1.0
-pkgrel=63
+pkgrel=64
 pkgdesc='Local Fast and Accurate English dictation preview for Intel NPU'
 arch=(x86_64)
 license=('LicenseRef-LulaBye-Local' 'LicenseRef-NVIDIA-NGC' 'Apache-2.0')

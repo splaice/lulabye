@@ -698,7 +698,17 @@ def email_text(text):
     )
 
 
-def render(seq, config=None, raw=False):
+def faithful(text):
+    """Allow sentence punctuation and case only. Fall back on any lexical change."""
+    result = render(tokens(text), punctuation_only=True)
+
+    def wording(s):
+        return [w.rstrip(".,!?").casefold() for w in s.split()]
+
+    return result if result and wording(result) == wording(text) else text
+
+
+def render(seq, config=None, raw=False, *, punctuation_only=False):
     if raw:
         return " ".join(t.text + t.mark for t in seq)
     config = config or {}
@@ -716,6 +726,8 @@ def render(seq, config=None, raw=False):
     spelling = config.get("repair_spelling", True)
     if type(spelling) is not bool:
         raise ValueError("Invalid spelling setting")
+    if punctuation_only:
+        fillers = repairs = spelling = False
     if punct:
         seq = repair_boundaries(seq)
     if fillers and any(t.key in FILLERS for t in seq):
@@ -755,8 +767,9 @@ def render(seq, config=None, raw=False):
             phrase = re.sub(
                 r"\b(correctly|working|ready|okay) right$", r"\1, right", phrase
             )
-        phrase = replacements(quantities(phrase), config)
-        if punct:
+        if not punctuation_only:
+            phrase = replacements(quantities(phrase), config)
+        if punct and not punctuation_only:
             phrase = re.sub(
                 r"\b(?:Doctor|Mister|Professor) (?=[A-Z][a-z]+\b)",
                 lambda m: {
@@ -804,7 +817,8 @@ def render(seq, config=None, raw=False):
         ):
             token = Token("NPU", token.mark)
         if (
-            key == "new"
+            not punctuation_only
+            and key == "new"
             and (
                 not current
                 or seq[i - 1].key
@@ -861,7 +875,11 @@ def render(seq, config=None, raw=False):
         current.append(text + ("," if punct and token.mark == "," else ""))
         if token.mark in END:
             finish(token.mark)
-            if len(sentences) >= 4 and sum(len(s.split()) for s in sentences) >= 75:
+            if (
+                not punctuation_only
+                and len(sentences) >= 4
+                and sum(len(s.split()) for s in sentences) >= 75
+            ):
                 paragraph()
         i += 1
     finish("")

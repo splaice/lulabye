@@ -97,16 +97,16 @@ open("received", "wb").write(data)
                         assert (d/"received").read_bytes() == expected
                     finally:
                         terminal.terminate()
-                if os.getenv("LULABYE_TEST_PARAGRAPHS"):
-                    # Replay a recognizer result through the packaged formatter and
+                if os.getenv("LULABYE_TEST_VERBATIM"):
+                    # Replay a recognizer result through the packaged driver and
                     # real virtual keyboard. No Return, escape or clipboard changes.
                     import shutil
-                    test = d/"paragraphs"
+                    test = d/"verbatim"
                     (test/"fastconformer").mkdir(parents=True)
                     for name in ("driver","prose.py","voting.py","vocabulary.toml"):
                         shutil.copy(exe.resolve().parent/name,test/name)
                     mock = test/"fastconformer/worker"
-                    mock.write_text("#!/bin/sh\necho 'First draft. New paragraph. Could you review it?'\n")
+                    mock.write_text("#!/bin/sh\necho 'Um, Friday, I mean Saturday. New paragraph. Actually, make that four.'\n")
                     mock.chmod(0o700)
                     for name in ("received","ready"):
                         (d/name).unlink(missing_ok=True)
@@ -116,11 +116,11 @@ open("received", "wb").write(data)
                             wait_for(d/"ready")
                             run(test/"driver","file","speech.wav","--mode","fast","--type")
                             wait_for(d/"received")
-                            assert (d/"received").read_bytes()=="First draft.\u2029Could you review it?".encode()
+                            assert (d/"received").read_bytes()==b"Um, Friday, I mean Saturday. New paragraph. Actually, make that four."
                             assert run("wl-paste","-n")==expected
                         finally:
                             terminal.terminate()
-                    print("Unicode paragraph delivered without Return or clipboard changes")
+                    print("Spoken words preserved without Return or clipboard changes")
         finally:
             compositor.terminate()
 print("Private Sway typing and clipboard passed")
