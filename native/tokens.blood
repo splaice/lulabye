@@ -30,9 +30,13 @@ fn load_tokens(src: [u8], mut pieces: [u8], mut offsets: [u64]) -> bool {
 }
 
 fn decode_rows(scores: [f32], frames: u64, mut ids: [u32]) -> u64 {
+    decode_steps(scores,(frames+3)/4,mut ids)
+}
+
+fn decode_steps(scores: [f32], rows: u64, mut ids: [u32]) -> u64 {
     let n: u64 = 0
     let previous: u64 = 1024
-    for r in 0..((frames+3)/4) {
+    for r in 0..rows {
         let id = best(scores[r*1025..((r+1)*1025)])
         if id != previous && id != 1024 {
             ids[n] = id.to_u32()

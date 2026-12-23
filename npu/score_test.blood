@@ -6,7 +6,7 @@ extern service ScoreOutput {
 
 fn compare_scores() -> u8 needs { Files, Inference, ScoreOutput, std.sys.Env, std.mem.Arena } {
     let args = std.os.args()
-    if args.len()!=1 { return 1 }
+    if args.len()!=1 && args.len()!=2 { return 1 }
     let fd = Files.open(path_c(args[0]),524288,0)
     if fd<0 { return 1 }
     defer { Files.close(fd) }
@@ -15,6 +15,10 @@ fn compare_scores() -> u8 needs { Files, Inference, ScoreOutput, std.sys.Env, st
     let blob = Files.map(0,size.to_u64(),1,1,fd,0)
     if blob==0 || blob==std.u64.MAX { return 1 }
     defer { Files.unmap(blob,size.to_u64()) }
+    if args.len()==2 {
+        if args[1]!="encoder" && args[1]!="decoder" { return 1 }
+        return staged_scores(blob,size.to_u64(),args[1]=="encoder")
+    }
     let request = load_request(blob,size.to_u64())
     if !ready(request) { return 1 }
     defer { close_request(request) }
@@ -37,4 +41,32 @@ pub fn main() -> u8 {
     provide { std.Unsafe } {
         provide { std.sys.Host, Files, Inference, ScoreOutput, std.mem.Arena } { compare_scores() }
     }
+}
+
+// The first stage must match over its entire transfer buffer including
+// padding. The second stage has only ceil(frames/8) valid output rows.
+fn staged_scores(blob: u64, size: u64, first: bool) -> u8 needs { Inference, ScoreOutput } {
+    let length = native_length(blob,size)
+    if length == 0 { return 1 }
+    let shape: [u32;4] = if first { [80,800,100,512] } else { [100,512,100,1025] }
+    let request: [u64;7] = [0;7]
+    defer { close_request(request) }
+    if !open_shaped_graph(blob,length,shape,mut request) { return 1 }
+    let x: [f32;64000] = [0.0;64000]
+    let y: [f32;102500] = [0.0;102500]
+    let lengths: [u64;11] = [800,2,25,31,32,33,159,160,161,799,800]
+    for j in 0..11 {
+        let frames = lengths[j]
+        let count: u64 = if first { 64000 } else { 51200 }
+        for i in 0..count {
+            x[i] = (((i+frames)%97).to_f32()-48.0)/32.0
+        }
+        Inference.write_data(request[3],x,count*4)
+        Inference.write_count(request[3]+256000,[frames],8)
+        if infer(request)!=0 { return 1 }
+        let bytes = if first { 204800u64 } else { (frames+7)/8*1025*4 }
+        Inference.read_data(mut y,request[3]+256064,bytes)
+        if ScoreOutput.write(1,y,bytes)!=bytes.to_i64() { return 1 }
+    }
+    0
 }

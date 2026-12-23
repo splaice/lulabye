@@ -4,6 +4,19 @@ body{background:#151518;color:#eee9e4;font:17px/1.6 system-ui;margin:0 auto;max-
 </style>
 <header><small>LULABYE  /  BLOOD  /  ENGINEERING NOTES</small><h1>Inside the Blood transcription engines</h1><p>From individual kernels to complete speech recognition. Phases 23–27 included local DeepSeek trials through pi-wave. Phases 27.5 through 40 were implemented directly, without DS4 or pi-wave. Phase 40 compares the Small and Medium releases across 146 readers and checks a public subset against Superwhisper Cloud.</p></header>
 <!-- newest -->
+<article id="49"><small>49 &nbsp; / &nbsp; ACOUSTIC MODELS</small><h2>FastConformer led the individual models. Voting cut errors further.</h2>
+<p>On 876 public recordings from 146 readers, installed Medium made 747 errors in 17,889 words. FastConformer made 632. Combining Medium, FastConformer and Parakeet brought the total down to 566, a 24.2% reduction from the installed version. The cost was about four times the median file processing time on the shared sample.</p>
+<table><thead><tr><th>System</th><th>Errors</th><th>WER</th><th>Median file</th></tr></thead><tbody>
+<tr><td>Installed Medium</td><td>747</td><td>4.18%</td><td>85 ms</td></tr>
+<tr><td>Parakeet 110M</td><td>843</td><td>4.71%</td><td>114 ms</td></tr>
+<tr><td>FastConformer</td><td>632</td><td>3.53%</td><td>117 ms</td></tr>
+<tr><td>Three models</td><td>566</td><td>3.16%</td><td>348 ms</td></tr>
+</tbody></table>
+<p>Each new acoustic model runs in two NPU stages. The first processes every chunk and unloads before the second starts. Each graph pair occupies 225.4 MB on disk. On two minutes of speech, each worker peaked near 142 MB RSS. This excludes external driver allocations. We compared 951,675 values per model against OpenVINO on the NPU. All matched bit for bit.</p>
+<h2>Where the models agree</h2>
+<p>We start with the words from Medium rescored by ELECTRA. If FastConformer and Parakeet agree on a different word, insertion or deletion, their choice wins. The prototype reduced 668 errors to 566 compared with rescored Medium. On the additional 292 clips the count fell from 236 to 205. The 95% paired reader interval for that reduction was 0.22–0.80 percentage points. On 160 separate noise probes, errors fell from 188 to 143.</p>
+<p>On the 20 recordings with saved Superwhisper Cloud results, voting made 13 errors, compared with 18 for installed Medium, 21 for FastConformer, 14 for Parakeet and 8 for Cloud. Voting made three errors on clean speech and ten on harder speech. We used the 146-clip selection set containing these 20 recordings to choose which model breaks ties. No additional recordings went to Cloud.</p>
+<p>Median timings cover these 20 files, including startup. The three-model prototype runs sequentially and returns normalized words. It does not preserve punctuation or capitalization. Each new file worker can return its own punctuated text. We have not tested live delivery with these models. The installed package is unchanged.</p></article>
 <article id="48"><small>48 &nbsp; / &nbsp; NEURAL RESCORING</small><h2>A small gain on new recordings</h2>
 <p>ELECTRA Small reduced word errors from 243 to 236 on 292 previously unused recordings. These were new sentences from the same 146 readers. The estimated improvement on 6,147 words was 0.11 percentage points. The 95% paired reader interval ran from −0.07 to +0.32 points, so the fresh sample leaves the size and direction of the effect uncertain.</p>
 <table><thead><tr><th>Word errors</th><th>Context</th><th>Neural</th><th>Guarded</th></tr></thead><tbody>

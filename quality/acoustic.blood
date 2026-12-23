@@ -1,0 +1,103 @@
+namespace lulabye
+
+// Process all chunks through one stage, release the graph, then load the
+// next. Keep only the hidden states (100 x 512 floats per chunk) between them.
+fn stage(path: str, first: bool, audio: [f32], mut counts: [u64], mut states: [f32],
+         pieces: [u8], offsets: [u64], mut result: [u8]) -> u64 needs { Files, std.mem.Arena, Libm, Inference } {
+    let fd = Files.open(path_c(path),524288,0)
+    if fd < 0 { return 0 }
+    defer { Files.close(fd) }
+    let size = Files.seek(fd,0,2)
+    if size <= 0 || size > 134217728 { return 0 }
+    let blob = Files.map(0,size.to_u64(),1,1,fd,0)
+    if blob == std.u64.MAX || blob == 0 { return 0 }
+    defer { Files.unmap(blob,size.to_u64()) }
+    let length = native_length(blob,size.to_u64())
+    if length == 0 { return 0 }
+    let request: [u64;7] = [0;7]
+    defer { close_request(request) }
+    let shape: [u32;4] = if first { [80,800,100,512] } else { [100,512,100,1025] }
+    if !open_shaped_graph(blob,length,shape,mut request) { return 0 }
+    let pos: u64 = 0
+    let used: u64 = 0
+    let allocations = std.perf.heap_allocs()
+    if first {
+        let table: [f32;514] = [0.0;514]
+        let win: [f32;400] = [0.0;400]
+        for i in 0..400 {
+            win[i] = (0.5-0.5*std.f64.cos(2.0*std.f64.PI*i.to_f64()/399.0)).to_f32()
+        }
+        let edges: [f32;82] = [0.0;82]
+        let starts: [u64;81] = [0;81]
+        let bins: [u32;512] = [0;512]
+        let weights: [f32;512] = [0.0;512]
+        if twiddles(mut table)==0 || filterbank(mut edges,mut starts,mut bins,mut weights)==0 { return 0 }
+        let data: [f32;64000] = [0.0;64000]
+        while pos < audio.len() {
+            if used >= counts.len() || (used+1)*51200 > states.len() { return 0 }
+            let end = pos+cut(audio[pos..audio.len()])
+            let count = (end-pos+159)/160
+            if fused(audio[pos..end],win,table,edges,starts,bins,weights,mut data)==0 ||
+               normalize(mut data,800,count)==0 || !feed(request,data,count) || infer(request)!=0 { return 0 }
+            counts[used] = count
+            Inference.read_data(mut states[used*51200..(used+1)*51200],request[3]+256064,204800)
+            used = used+1
+            pos = end
+        }
+    } else {
+        let scores: [f32;102500] = [0.0;102500]
+        let ids: [u32;100] = [0;100]
+        let chunk: [u8;16384] = [0;16384]
+        for i in 0..counts.len() {
+            let count = counts[i]
+            Inference.write_data(request[3],states[i*51200..(i+1)*51200],204800)
+            Inference.write_count(request[3]+256000,[count],8)
+            if infer(request)!=0 { return 0 }
+            let rows = (count+7)/8
+            Inference.read_data(mut scores,request[3]+256064,rows*1025*4)
+            let n = decode_steps(scores,rows,mut ids)
+            let len = assemble(ids[0..n],pieces,offsets,mut chunk)
+            if len > chunk.len() { return 0 }
+            if used > 0 && len > 0 && chunk[0]!=32 {
+                if used == result.len() { return 0 }
+                result[used] = 32
+                used = used+1
+            }
+            if len > result.len()-used { return 0 }
+            for j in 0..len { result[used+j] = chunk[j] }
+            used = used+len
+        }
+    }
+    if std.perf.heap_allocs()!=allocations { return 0 }
+    used
+}
+
+fn decode_file(root: str, recorded: u64, mut audio: [f32], mut result: [u8]) -> u64 needs { Files, std.mem.Arena, Libm, Inference, std.sys.Clock, std.sys.Env } {
+    let tokens = read_file(std.path.join(root,"tokens.txt"),131072)
+    let offsets: [u64;1026] = [0;1026]
+    let pieces: [u8;65536] = [0;65536]
+    if !load_tokens(tokens,mut pieces,mut offsets) || recorded < 4000 { return 0 }
+    let end = speech_end(audio[0..recorded])
+    if end==0 { return 0 }
+    // Every nonfinal cut consumes more than 96000 - 480 samples.
+    let counts: [u64;21] = [0;21]
+    let states = Vec.filled((end/95520+1)*51200,0.0f32)
+    let profile = env("LULABYE_PROFILE") != ""
+    let start_time = if profile { std.sys.Clock.now() } else { 0u64 }
+    let count = stage(std.path.join(root,"stage0.blob"),true,audio[0..end],mut counts,mut states,[],[],mut result)
+    if count==0 { return 0 }
+    let mid = if profile { std.sys.Clock.now() } else { 0u64 }
+    let used = stage(std.path.join(root,"stage1.blob"),false,[],mut counts[0..count],mut states,pieces[0..offsets[1025]],offsets,mut result)
+    if profile {
+        let stop = std.sys.Clock.now()
+        let line = std.text.concat("Stage ms ",std.text.show((mid-start_time).to_f64()/1000000.0))
+        line = std.text.concat(line," ")
+        line = std.text.concat(line,std.text.show((stop-mid).to_f64()/1000000.0))
+        let _ = Files.write(2,std.text.concat(line,"\n"))
+    }
+    let start: u64 = 0
+    while start < used && result[start] == 32 { start = start+1 }
+    while used > start && result[used-1] == 32 { used = used-1 }
+    for i in 0..(used-start) { result[i] = result[start+i] }
+    used-start
+}

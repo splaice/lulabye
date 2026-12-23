@@ -219,3 +219,85 @@ helper and 49.0 ms with a fresh process for each request. This excludes
 acoustic decoding, table preparation and desktop delivery. A helper holding
 both model requests peaked at 123.7 MB while running the discriminator.
 This excludes Python and driver memory and does not measure a deployed worker.
+
+## Two-stage acoustic workers and word voting
+
+These are file-only research workers. The installed desktop worker still
+requires the original 80 × 800 input and 200 × 1,025 output. Both candidates
+use 80 mel bands, eightfold time reduction and their own punctuation and case
+tokens. Each graph pair occupies 225.4 MB on disk. Blood runs the first eight
+encoder blocks for all chunks, releases the first graph, then runs the remaining
+nine blocks and CTC head. Only the 100 × 512 hidden states and frame counts
+cross stages. Each native graph stays under 128 MiB. Use only trusted graphs
+and matching vocabularies generated together for the local driver.
+
+Prepare the previous sections first, including the six public manifests,
+noise probes and saved neural results. The following Bash commands require
+the local SDK, Blood tools and Intel NPU. The download step pins both exports.
+The graph script verifies SHA-256 before reading either ONNX file.
+
+```bash
+set -e
+q=.build/quality
+for name in fastconformer parakeet; do
+    if [[ $name == fastconformer ]]; then
+        repo=fast-conformer-ctc-en-24500
+        rev=0c9921d70fbaab6b508023c624197f3924e2b49a
+    else
+        repo=parakeet_tdt_ctc_110m-en-36000
+        rev=3af92f152d32c836acabf38f4c993bc96b80eb2d
+    fi
+    mkdir -p "$q/$name"
+    for f in tokens.txt model.onnx; do
+        curl -fsSL "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-$repo/resolve/$rev/$f" -o "$q/$name/$f"
+    done
+done
+export PYTHONPATH=sdk/python:quality
+export LD_LIBRARY_PATH=sdk/runtime/lib/intel64:sdk/runtime/3rdparty/tbb/lib
+export LULABYE_CHECK_BUDGET=1
+just blood-npu-oracle
+just blood-desktop
+bash quality/acoustic.sh
+for name in fastconformer parakeet; do
+    uv run --python 3.12 --with numpy==2.5.5 python quality/acoustic_graph.py "$name"
+done
+bash npu/test_scores.sh
+uv run --python 3.12 --with numpy==2.5.5 python quality/acoustic_check.py
+python3 quality/test_agreement.py
+for split in '' validation- extra- validation-extra- fresh- validation-fresh- stress- validation-stress-; do
+    for name in fastconformer parakeet; do
+        python3 quality/stress.py "$name-greedy" "$q/$name/worker" "$split"
+    done
+    python3 quality/agreement.py neural "$split"
+done
+# Use only with the verified 0.1.0-10 installation.
+for split in fresh- validation-fresh-; do
+    python3 quality/stress.py release /usr/lib/lulabye/lulabye "$split"
+done
+python3 quality/compare.py release fastconformer-greedy --combined --fresh
+python3 quality/compare.py neural neural-agreement --combined --fresh
+# Requires the saved Cloud sample and the two-minute fixture from the earlier tests.
+python3 quality/acoustic_timing.py
+```
+
+The combined prototype aligns both new predictions to neural-rescored Medium
+using word edit distance. At each word and gap, the other two must agree to
+override Medium. It operates on normalized benchmark words. Capitalization,
+punctuation and desktop delivery are outside the voting experiment. The
+20-clip timing check runs the full pipeline from audio, including diagnostic
+output, Python coordination, process startup and cold ELECTRA helper loads.
+
+| Word errors | Medium | FastConformer | Parakeet | Medium + ELECTRA | Three models |
+|---|---:|---:|---:|---:|---:|
+| Initial 584 | 483 | 417 | 540 | 432 | 361 |
+| Additional 292 | 264 | 215 | 303 | 236 | 205 |
+| All 876 | 747 | 632 | 843 | 668 | 566 |
+| Separate noise probes | 208 | 182 | 209 | 188 | 143 |
+| 20 shared with Cloud | 18 | 21 | 14 | 14 | 13 |
+
+The 95% paired reader interval for the reduction from neural Medium to voting
+was 0.39–0.76 percentage points on 17,889 words and 0.22–0.80 on the
+additional 6,147 words. All six clips per reader came from the same 146
+readers. We selected the tie-breaking system on the first 146 clips, which
+include the 20 Cloud clips. Cloud scored 8 on those clips. The normalized
+word metric ignores punctuation and case. No live dictation data was used.

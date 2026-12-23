@@ -8,6 +8,10 @@ binary=lulabye-npu
 if [[ ${1:-} == desktop ]]; then
   out=.build/npu-only
   binary=lulabye-desktop
+elif [[ ${1:-} == acoustic ]]; then
+  out=.build/acoustic-src
+  mkdir -p .build/quality
+  binary=.build/quality/acoustic-worker
 fi
 mkdir -p "$out"
 cc -std=c11 -I.build/ze npu/abi.c -o "$out/abi"
@@ -21,6 +25,11 @@ if [[ $binary == lulabye-desktop ]]; then
   cp native/{desktop,app,contracts_tests}.blood npu/desktop/*.blood "$out/"
 else
   cp npu/{main,package}.blood "$out/"
+  if [[ ${1:-} == acoustic ]]; then
+    cp quality/acoustic.blood "$out/decode.blood"
+  else
+    cp npu/decode.blood "$out/"
+  fi
 fi
 cd "$out"
 blood check

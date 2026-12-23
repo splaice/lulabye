@@ -66,13 +66,19 @@ fn graph_api(driver: u64, mut api: [u64]) -> bool needs { Inference } {
     api[1]!=0 && api[3]!=0 && api[4]!=0 && api[6]!=0 && api[16]!=0 && api[21]!=0 && api[22]!=0
 }
 
-fn valid_argument(a: [u32], i: u64) -> bool {
+fn valid_argument(a: [u32], i: u64, shape: [u32;4]) -> bool {
     if a[68] != (if i == 2 { 1u32 } else { 0u32 }) || a[69]!=1 || a[72]!=1 || a[73]!=1 { return false }
     if i == 1 { return a[70]==1 && a[71]==1 && a[76]==17 && a[77]==96 }
-    a[76]==1 && a[77]==128 && ((i==0 && a[70]==80 && a[71]==800) || (i==2 && a[70]==200 && a[71]==1025))
+    a[76]==1 && a[77]==128 && ((i==0 && a[70]==shape[0] && a[71]==shape[1]) || (i==2 && a[70]==shape[2] && a[71]==shape[3]))
 }
 
 fn open_graph(blob: u64, length: u64, mut r: [u64]) -> bool needs { Inference } {
+    open_shaped_graph(blob,length,[80,800,200,1025],mut r)
+}
+
+// Input and output matrices use fixed host slots of 64000 and 205000 floats.
+fn open_shaped_graph(blob: u64, length: u64, shape: [u32;4], mut r: [u64]) -> bool needs { Inference } {
+    if shape[0].to_u64()*shape[1].to_u64() > 64000 || shape[2].to_u64()*shape[3].to_u64() > 205000 { return false }
     let n: [u32;1] = [1]
     let d: [u64;1] = [0]
     if Inference.drivers(mut n,mut d,[131105,0,2])!=0 || n[0]!=1 { return false }
@@ -93,7 +99,7 @@ fn open_graph(blob: u64, length: u64, mut r: [u64]) -> bool needs { Inference } 
     for i in 0..3 {
         let arg: [u32;78] = [0;78]
         arg[0] = 4
-        if Inference.argument(api[3],graph,i.to_u32(),mut arg)!=0 || !valid_argument(arg,i) { return false }
+        if Inference.argument(api[3],graph,i.to_u32(),mut arg)!=0 || !valid_argument(arg,i,shape) { return false }
         if Inference.bind(api[4],graph,i.to_u32(),r[3]+offsets[i])!=0 { return false }
     }
     let group: [u64;5] = [6,0,0,0,0]
