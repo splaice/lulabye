@@ -40,13 +40,21 @@ def project(keys, source):
     return mapped
 
 
-def restore(fast, parakeet=None, medium=None):
+def restore(fast, parakeet=None, medium=None, *, load_medium=None):
     a = tokens(fast)
     if parakeet is None:
         return a
-    b, c = tokens(parakeet), tokens(medium)
-    keys = vote([t.key for t in c], [t.key for t in a], [t.key for t in b])
-    streams = [project(keys, source) for source in (a, b, c)]
+    b = tokens(parakeet)
+    primary = [t.key for t in a]
+    other = [t.key for t in b]
+    if primary == other:
+        # No third vote can change the words. Keep both punctuation streams.
+        keys = primary
+        streams = (a, b, [None] * len(a))
+    else:
+        c = tokens(load_medium() if load_medium is not None else medium)
+        keys = vote(primary, other, [t.key for t in c])
+        streams = [project(keys, source) for source in (a, b, c)]
     out = []
     for key, group in zip(keys, zip(*streams, strict=True), strict=True):
         matched = [t for t in group if t and t.key == key]

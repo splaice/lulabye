@@ -6,7 +6,7 @@ from pathlib import Path
 
 from prose import faithful, render, restore, tokens
 from score import base, errors, words
-from voting import align
+from voting import align, vote
 
 
 def counts(ref, hyp):
@@ -75,10 +75,12 @@ def main():
             if not prefix and i < 20:
                 assert identity(rows[0]) == identity(cloud[i])
             a, b, c, v, d, w = [r["hyp"] for r in rows]
+            assert vote(words(c), words(a), words(b)) == words(v)
+            assert vote(words(d), words(a), words(b)) == words(w)
+            current = " ".join(vote(words(a), words(b), words(d)))
             for name, seq, prior in [
                 ("Fast", restore(a), a),
-                ("Context vote (54)", restore(a, b, c), v),
-                ("Accurate (64)", restore(a, b, d), w),
+                ("Accurate (65)", restore(a, b, d), current),
             ]:
                 raw = render(seq, raw=True)
                 assert words(raw) == words(prior), (raw, prior)

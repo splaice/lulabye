@@ -70,10 +70,14 @@ def process(args, path, fds=(), warm=None):
             return out.decode().removesuffix("\n")
 
         if args.mode == "accurate":
-            from electra_runtime import rescore
+            packet = receive("medium")
 
-            medium = rescore(receive("medium"))
-            seq = restore(receive("fastconformer"), receive("parakeet"), medium)
+            def load_medium():
+                from electra_runtime import rescore
+
+                return rescore(packet)
+
+            seq = restore(receive("fastconformer"), receive("parakeet"), load_medium=load_medium)
             text = render(seq, settings, raw=not args.style)
         else:
             fast = receive("fastconformer")

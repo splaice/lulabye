@@ -347,3 +347,24 @@ using the extracted phase 54 and 58 launchers. This alternates which build
 runs first across the same 20 files, uses each build's packaged vocabulary
 and reports medians. It measures cold file CLI calls. Delivery through
 a desktop keyboard simulator can take longer, especially for long text.
+
+### Accurate voting in preview 65
+
+FastConformer supplies the alignment and breaks ties. Parakeet and
+rescored Medium can override a word when they agree. If FastConformer and
+Parakeet agree on the word sequence, the driver uses both punctuation
+streams and skips ELECTRA. All three acoustic workers still start together.
+
+On the 876 development clips this reduced word errors from 566 to 537
+in 17,889 words. After selecting the anchor we evaluated two more clips
+per test reader (positions seven and eight in the same hash ordering).
+These are unseen utterances from previously sampled readers. Errors fell
+from 96 to 89 in 3,272 words, with 11 clips improving and 5 getting worse.
+The comparison below runs each recognizer once and scores both voting
+rules against the same reference. Use the fixture environment with PyArrow
+for the first command and the extracted preview launcher for the second.
+
+```sh
+python quality/fixtures.py --holdout
+PYTHONPATH=preview python quality/holdout.py "$app"
+```

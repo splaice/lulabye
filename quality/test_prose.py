@@ -28,6 +28,20 @@ class Prose(unittest.TestCase):
             "We're late.",
         )
 
+    def test_fast_anchor(self):
+        self.assertEqual(
+            render(restore("Take three.", "Take two.", "take four"), raw=True),
+            "Take three.",
+        )
+        self.assertEqual(
+            render(restore("Take three.", "Take two.", load_medium=lambda: "take two"), raw=True),
+            "Take two.",
+        )
+
+    def test_agreement_skips_rescoring(self):
+        seq = restore("Are we ready", "are we ready?", load_medium=self.fail)
+        self.assertEqual(render(seq, raw=True), "Are we ready?")
+
     def test_presentation(self):
         cfg = tomllib.loads(Path("preview/vocabulary.toml").read_text())
         for source, expected in [
