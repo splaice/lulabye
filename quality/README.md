@@ -301,3 +301,49 @@ additional 6,147 words. All six clips per reader came from the same 146
 readers. We selected the tie-breaking system on the first 146 clips, which
 include the 20 Cloud clips. Cloud scored 8 on those clips. The normalized
 word metric ignores punctuation and case. No live dictation data was used.
+
+## Phases 55–58
+
+Build and extract using [the preview instructions](../preview/README.md).
+From the repository root run the following against the extracted executable.
+
+```sh
+export PYTHONPATH=preview
+python quality/direct_check.py "$app"
+python quality/check_preview.py "$app"
+python quality/requests_bench.py "$app"
+for mode in fast accurate; do
+  LULABYE_TEST_CANDIDATE="$app" LULABYE_MODE=$mode LULABYE_COMPARE_MODELS=1 \
+    LULABYE_PREVIEW_TIMING=1 python native/wayland.py --preview
+done
+```
+
+The direct check compares every word-piece logit with the six previously
+saved public ELECTRA score sets. The paired file check runs both modes on
+20 audio files and checks the resulting strings against the saved model
+outputs passed through the current formatter. File timing includes startup.
+The private Sway test simulates an already running microphone with public
+PCM. It allows 350 ms of recording for graph loading before releasing the
+hold marker and timestamps the first and last bytes in a terminal.
+
+The separate spoken-request comparison uses 15 public US English examples
+from [MINDS-14](https://huggingface.co/datasets/PolyAI/minds14/tree/40ce77cb32a384e4d50a568e1ec39ac804019d33).
+These are short banking requests about joint accounts, balances and payments.
+Some transcripts omit greetings, fillers and follow-up questions. They are
+imperfect word references. The punctuation was added by hand before comparing
+the responses. The revised question and sentence rules were informed by
+this set, so keep the initial and revised results separate.
+
+The comparison script only reads saved Cloud results. It never uploads
+recordings. Under .build/quality/requests, refs.json stores pairs of
+train row number and original transcript, each NUMBER.wav contains 16 kHz
+mono PCM converted with FFmpeg, and each NUMBER.json contains a saved
+Superwhisper Cloud result as a JSON string. requests.sha256 fixes the
+selected row order and audio digests. The local data is outside version control.
+
+For a paired timing comparison, run
+`PYTHONPATH=preview python quality/paired_preview.py "$old_app" "$app"`
+using the extracted phase 54 and 58 launchers. This alternates which build
+runs first across the same 20 files, uses each build's packaged vocabulary
+and reports medians. It measures cold file CLI calls. Delivery through
+a desktop keyboard simulator can take longer, especially for long text.

@@ -1,10 +1,10 @@
 pkgname=lulabye-preview
 pkgver=0.1.0
-pkgrel=54
+pkgrel=58
 pkgdesc='Local Fast and Accurate English dictation preview for Intel NPU'
 arch=(x86_64)
 license=('LicenseRef-LulaBye-Local' 'LicenseRef-NVIDIA-NGC' 'Apache-2.0')
-depends=(python glibc libgcc json-c intel-npu-driver level-zero-loader
+depends=(bash coreutils util-linux python glibc libgcc json-c intel-npu-driver level-zero-loader
          libsndfile wayland pipewire-audio wl-clipboard wtype)
 options=('!debug' '!lto' '!strip')
 source=("preview.tar")
@@ -22,4 +22,5 @@ package() {
   cp -r "$srcdir/runtime/." "$lib/"
   cp -r "$srcdir/licenses" "$pkgdir/usr/share/licenses/$pkgname"
   ln -s ../lib/$pkgname/lulabye-preview "$pkgdir/usr/bin/lulabye-preview"
+  ln -s ../lib/$pkgname/omarchy-dictation-lulabye-preview "$pkgdir/usr/bin/omarchy-dictation-lulabye-preview"
 }

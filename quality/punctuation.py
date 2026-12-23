@@ -77,8 +77,8 @@ def main():
             a, b, c, v, d, w = [r["hyp"] for r in rows]
             for name, seq, prior in [
                 ("Fast", restore(a), a),
-                ("Accurate", restore(a, b, c), v),
-                ("ELECTRA", restore(a, b, d), w),
+                ("Context vote (54)", restore(a, b, c), v),
+                ("Accurate (58)", restore(a, b, d), w),
             ]:
                 raw = render(seq, raw=True)
                 assert words(raw) == words(prior), (raw, prior)

@@ -63,7 +63,10 @@ def restore(fast, parakeet=None, medium=None):
 
 
 def question(sentence):
-    prefix = " ".join(sentence.lower().split()[:5])
+    prefix = re.sub(r"^(?:hi|hello|hey|um|okay),? +", "", sentence.lower())
+    prefix = " ".join(prefix.split()[:5])
+    if re.match(r"^(?:what|where|when|who|how|why)[’']s\b", prefix):
+        return True
     return re.match(
         r"^(?:(?:can|could|would|will|should|did|do|does|are|is|have|has|was|were) (?:i|we|you|he|she|they|it|there|this|that|the)|(?:who|what|where|when|why|how)(?: time| much| many| long)? (?:is|are|was|were|can|could|would|will|do|does|did|has|have|should))\b",
         prefix,
@@ -301,7 +304,7 @@ def render(seq, config=None, raw=False):
             punct
             and mark in ("", ".")
             and question(phrase)
-            and "," not in " ".join(phrase.split()[:3])
+            and "," not in " ".join(phrase.split()[1:3])
         ):
             mark = "?"
         sentences.append(phrase + ((mark or ".") if punct else ""))
@@ -331,6 +334,33 @@ def render(seq, config=None, raw=False):
             paragraph()
             i += 2
             continue
+        if (
+            punct
+            and len(current) >= 4
+            and i + 1 < len(seq)
+            and token.text
+            in (
+                "Who",
+                "What",
+                "How",
+                "When",
+                "Where",
+                "Why",
+                "Can",
+                "Could",
+                "Would",
+                "Do",
+                "Does",
+                "Are",
+                "Is",
+                "Thank",
+            )
+            and (
+                question(token.text + " " + seq[i + 1].text)
+                or (key == "thank" and seq[i + 1].key == "you")
+            )
+        ):
+            finish("")
         if punct and len(current) >= 4 and token.text in ("However", "Then"):
             finish("")
         if punct and len(current) >= 4 and token.text in ("But", "And", "So"):

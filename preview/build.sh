@@ -7,20 +7,13 @@ if [[ ${1:-} != --reuse-workers ]]; then
   bash npu/build.sh
   bash npu/build.sh acoustic
   bash preview/record.sh
+  bash preview/neural.sh
 fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 runtime="$work/runtime"
 mkdir -p dist "$runtime/medium/ctc" "$work/licenses"
-cp preview/{prose.py,lulabye-preview,vocabulary.toml} quality/voting.py lulabye-dust .build/quality/lex/context "$runtime/"
-cp .build/preview-record "$runtime/record"
-cp lulabye-npu "$runtime/medium/worker"
-cp ctc/{NPU.blob,tokens.txt} "$runtime/medium/ctc/"
-for name in fastconformer parakeet; do
-  mkdir "$runtime/$name"
-  cp .build/quality/acoustic-worker "$runtime/$name/worker"
-  cp .build/quality/"$name"/{stage0.blob,stage1.blob,tokens.txt} "$runtime/$name/"
-done
+bash preview/stage.sh "$runtime"
 cp .build/blood-sdk/{LICENSE,THIRD-PARTY-NOTICES.md,UNICODE-LICENSE.txt} packaging/arch/NOTICE .build/quality/lex/context.*.LICENSE "$work/licenses/"
 cp preview/README.md "$work/licenses/PREVIEW.md"
 export PKGDEST="$PWD/dist"

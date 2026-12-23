@@ -10,17 +10,18 @@ source revisions, conversion steps, test inputs and model preparation.
 From the repo root after building the local archive, run
 
 ```sh
-mkdir -p .build/preview-54
-bsdtar -xf dist/lulabye-preview-0.1.0-54-x86_64.pkg.tar.zst -C .build/preview-54
-app="$PWD/.build/preview-54/usr/bin/lulabye-preview"
+mkdir -p .build/preview-58
+bsdtar -xf dist/lulabye-preview-0.1.0-58-x86_64.pkg.tar.zst -C .build/preview-58
+app="$PWD/.build/preview-58/usr/bin/lulabye-preview"
 "$app" file .build/quality/audio/237-134500-0027.wav
 "$app" file .build/quality/audio/237-134500-0027.wav --mode accurate
 ```
 
 Fast is the default. Accurate votes across FastConformer, Parakeet and
-contextual Medium. It omits the experimental OpenVINO ELECTRA helper.
-Python coordinates the Blood workers sequentially. All inference runs
-locally on the Intel NPU. The package leaves existing shortcuts alone.
+Medium with ELECTRA Small rescoring. Python coordinates concurrent Blood
+workers. Each acoustic worker loads its first stage during capture. The
+ELECTRA worker batches 8 by 48 tokens and uses Level Zero directly. All
+inference runs locally on the Intel NPU. The package leaves shortcuts alone.
 
 Set LULABYE_MODE=accurate or pass --mode accurate on the command that
 starts capture. The foreground commands hold, toggle, start and stop
@@ -63,3 +64,17 @@ deleted words also contribute their marks. WER separately ignores case
 and punctuation but counts changes such as “ten” to “10”. The reference
 is subjective and the clips overlap development. This is a regression
 check, not an independent estimate of dictation quality.
+
+## Daily use
+
+The Omarchy adapter defaults to Accurate and types into the focused window.
+The separate launcher defaults to Fast. With the stable lulabye provider
+active, install the extracted build for the current account using
+`bash preview/install-user.sh .build/preview-58/usr/lib/lulabye-preview`.
+This adds two commands in ~/.local/bin and selects lulabye-preview. Switch
+back with `omarchy dictation use lulabye`. The standalone stable launcher
+and any bindings that invoke it directly are unchanged.
+
+The ELECTRA Small discriminator from google/electra-small-discriminator
+uses the model and vocabulary prepared in quality/README.md. The archive
+is local to this machine. Do not redistribute it.

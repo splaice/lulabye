@@ -23,6 +23,8 @@ while True:
     end = time.monotonic_ns()
     if not chunk:
         break
+    if not Path("data").exists():
+        Path("first").write_text(str(end))
     with open("data", "ab") as out:
         out.write(chunk)
     Path("stamp.tmp").write_text(f"{end} {Path('data').stat().st_size}")
@@ -48,6 +50,7 @@ while True:
                     assert outputs[0] == outputs[1]
                 print("Expected byte counts", list(map(len, outputs)), flush=True)
                 times = [[], []]
+                first = [[], []]
                 for trial in range(7):
                     for index in ([1, 0] if trial % 2 else [0, 1]):
                         expected = outputs[index]
@@ -59,6 +62,8 @@ while True:
                                       stdout=sp.PIPE, stderr=sp.PIPE) as worker:
                             try:
                                 wait_for(d / "started")
+                                if os.getenv("LULABYE_PREVIEW_TIMING"):
+                                    time.sleep(.35)  # Allow the first graph to load during capture.
                                 start = time.monotonic_ns()
                                 held.unlink()
                                 out, err = worker.communicate(timeout=10)
@@ -77,8 +82,10 @@ while True:
                             raise AssertionError("Unexpected typed text")
                         assert stamp >= start
                         if trial:
+                            first[index].append((int((d/"first").read_text()) - start) / 1e6)
                             times[index].append((stamp - start) / 1e6)
                 old, new = map(median, times)
+                print(f"First byte {seconds}s reference {median(first[0]):.1f} ms, direct {median(first[1]):.1f} ms", flush=True)
                 print(f"{seconds}s release to text over six pairs, reference {old:.1f} ms, "
                       f"direct {new:.1f} ms ({new/old-1:+.1%})", flush=True)
         finally:

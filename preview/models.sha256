@@ -7,3 +7,5 @@ bbd6a006aed9a388eca8ad45b34c3bd2dc393f6f5188164b3a5a93088ce6f884  .build/quality
 829660ebbf168f0d4b3ed962c61158179812bab5ea885b927f3a46df863faadd  .build/quality/fastconformer/stage1.blob
 89c165b98df7af718ec0e872177279bfad4ade51331f1be92753c9583a1ef30d  .build/quality/fastconformer/tokens.txt
 7693b3e555f45930275e2c59a6ec6c8da1d95b4f71719b303a0b7ae0473ec611  .build/quality/lex/context
+07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3  .build/quality/electra/vocab.txt
+d6ebd5ca331ede6d70801bbe7041aeab790cfe155a0fcbb834445d1957864201  .build/quality/electra/model.blob

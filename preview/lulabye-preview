@@ -1,10 +1,8 @@
 #!/usr/bin/python3 -ISB
 """Local side-by-side preview. Only the Blood workers touch audio or the NPU."""
 
-import argparse
 import os
 import resource
-import struct
 import subprocess as sp
 import sys
 from pathlib import Path
@@ -31,45 +29,59 @@ def config():
     return settings
 
 
-def process(args, path, fds=()):
+def process(args, path, fds=(), warm=None):
     env = {k: v for k, v in os.environ.items() if not k.startswith("LULABYE_")}
     env["LULABYE_CHECK_BUDGET"] = "1"
 
-    def worker(name):
-        if name == "medium":
-            env.update(LULABYE_DECODE="context", LULABYE_CONTEXT=str(root / "context"))
-        # Load formatting code and user settings during the first graph load.
-        with sp.Popen(
-            [root / name / "worker", "file", path, "--raw"],
-            env=env,
-            pass_fds=fds,
-            stdout=sp.PIPE,
-            stderr=sp.DEVNULL,
-        ) as p:
-            try:
-                if name == "fastconformer":
-                    from prose import render, restore
+    jobs = warm or {}
+    try:
+        for job in jobs.values():
+            job.stdin.write(b"\x01")
+            job.stdin.flush()
+        for name in (
+            ("fastconformer", "parakeet", "medium")
+            if args.mode == "accurate"
+            else ("fastconformer",)
+        ):
+            if name in jobs:
+                continue
+            if name == "medium":
+                env.update(
+                    LULABYE_DECODE="context", LULABYE_CONTEXT=str(root / "context")
+                )
+            jobs[name] = sp.Popen(
+                [root / name / "worker", "file", path, "--raw"],
+                env=env,
+                pass_fds=fds,
+                stdout=sp.PIPE,
+                stderr=sp.DEVNULL,
+            )
+        from prose import render, restore
 
-                    settings = None if args.raw else config()
-                out, _ = p.communicate(timeout=40)
-            except BaseException:
-                p.kill()
-                raise
-            text = out.decode().removesuffix("\n")
-            if p.returncode or not text or not text.isprintable():
+        settings = None if args.raw else (args.settings if warm else config())
+
+        def receive(name):
+            p = jobs[name]
+            out, _ = p.communicate(timeout=40)
+            if p.returncode or not out:
                 raise ValueError
-            if name == "fastconformer":
-                return text, restore, render, settings
-            return text
+            return out.decode().removesuffix("\n")
 
-    fast, restore, render, settings = worker("fastconformer")
-    if args.mode == "fast":
-        text = fast if args.raw else render(restore(fast), settings)
-    elif args.mode == "accurate":
-        seq = restore(fast, worker("parakeet"), worker("medium"))
-        text = render(seq, settings, args.raw)
-    else:
-        raise ValueError
+        if args.mode == "accurate":
+            from electra_runtime import rescore
+
+            medium = rescore(receive("medium"))
+            seq = restore(receive("fastconformer"), receive("parakeet"), medium)
+            text = render(seq, settings, args.raw)
+        else:
+            fast = receive("fastconformer")
+            text = fast if args.raw else render(restore(fast), settings)
+    finally:
+        for p in jobs.values():
+            if p.poll() is None:
+                p.kill()
+            p.wait()
+            p.stdout.close()
     if not text or not text.replace("\n\n", " ").isprintable():
         raise ValueError
     if args.type:
@@ -87,13 +99,38 @@ def process(args, path, fds=()):
 
 
 def capture(args):
+    import struct
+
     with os.fdopen(os.memfd_create("lulabye"), "wb") as audio:
         fd = audio.fileno()
         os.lseek(fd, 44, 0)
         with sp.Popen(
             [root / "record", args.command], stdin=sp.PIPE, stderr=sp.PIPE, stdout=audio
         ) as p:
+            warm = {}
             try:
+                if args.command != "stop":
+                    path = f"/proc/self/fd/{fd}"
+                    for name in (
+                        ("fastconformer", "parakeet")
+                        if args.mode == "accurate"
+                        else ("fastconformer",)
+                    ):
+                        warm[name] = sp.Popen(
+                            [root / name / "warm", path],
+                            stdin=sp.PIPE,
+                            stdout=sp.PIPE,
+                            pass_fds=(fd,),
+                            stderr=sp.DEVNULL,
+                        )
+                    from prose import render, restore
+
+                    if not args.raw:
+                        args.settings = config()
+                        # Compile the English patterns while the user speaks.
+                        render(restore("hello"), args.settings)
+                    if args.mode == "accurate":
+                        import electra_runtime  # noqa: F401
                 ready = p.stderr.read(1)
                 if not ready and p.wait() == 2:
                     return
@@ -118,15 +155,40 @@ def capture(args):
                 )
                 if os.pwrite(fd, header, 0) != 44:
                     raise ValueError
-                process(args, f"/proc/self/fd/{fd}", (fd,))
+                process(args, path, (fd,), warm)
+            except BaseException:
+                p.kill()
+                raise
             finally:
                 p.stdin.close()
+                for worker in warm.values():
+                    if worker.poll() is None:
+                        worker.kill()
+                    worker.wait()
+                    if worker.stdin:
+                        worker.stdin.close()
+                    worker.stdout.close()
             if p.wait() != 0:
                 raise ValueError
 
 
 def main():
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    if sys.argv[1:] == ["--fast-pipe"]:
+        from prose import render, restore
+
+        settings = config()
+        render(restore("hello"), settings)
+        packet = sys.stdin.buffer.read(524291)
+        if not packet.endswith(b"\n\0"):
+            raise ValueError
+        text = render(restore(packet[:-2].decode()), settings)
+        if not text:
+            raise ValueError
+        print(text)
+        return
+    import argparse
+
     parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("command", choices=["file", "start", "stop", "hold", "toggle"])
     parser.add_argument("audio", nargs="?")

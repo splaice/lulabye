@@ -19,7 +19,7 @@ config = tomllib.loads(cfg.read_text())
 env = dict(os.environ, LULABYE_CONFIG=str(cfg))
 refs = Path("quality/punctuation.txt").read_text().splitlines()
 rows = read("cloud")
-inputs = [read(n) for n in ("fastconformer-greedy", "parakeet-greedy", "contextual")]
+inputs = [read(n) for n in ("fastconformer-greedy", "parakeet-greedy", "neural")]
 for mode in ("fast", "accurate"):
     hyps = []
     timings = []

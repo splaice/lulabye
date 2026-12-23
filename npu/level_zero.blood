@@ -78,6 +78,18 @@ fn open_graph(blob: u64, length: u64, mut r: [u64]) -> bool needs { Inference } 
 
 // Input and output matrices use fixed host slots of 64000 and 205000 floats.
 fn open_shaped_graph(blob: u64, length: u64, shape: [u32;4], mut r: [u64]) -> bool needs { Inference } {
+    open_network(blob,length,shape,false,mut r)
+}
+
+fn electra_argument(a: [u32], i: u64) -> bool {
+    if a[68] != (if i==2 { 1u32 } else { 0u32 }) || a[69]!=8 || a[73]!=1 { return false }
+    if i==1 { return a[70]==1 && a[71]==1 && a[72]==48 && a[76]==1 && a[77]==1 }
+    if a[70]!=48 || a[71]!=1 || a[72]!=1 { return false }
+    if i==0 { return a[76]==5 && a[77]==193 }
+    a[76]==1 && a[77]==128
+}
+
+fn open_network(blob: u64, length: u64, shape: [u32;4], electra: bool, mut r: [u64]) -> bool needs { Inference } {
     if shape[0].to_u64()*shape[1].to_u64() > 64000 || shape[2].to_u64()*shape[3].to_u64() > 205000 { return false }
     let n: [u32;1] = [1]
     let d: [u64;1] = [0]
@@ -94,12 +106,14 @@ fn open_shaped_graph(blob: u64, length: u64, shape: [u32;4], mut r: [u64]) -> bo
     let props: [u64;3] = [16,0,0]
     if Inference.properties(api[21],graph,mut props)!=0 || props[2] != (2u64<<32)+3 { return false }
     if Inference.graph_op(api[22],graph)!=0 { return false }
-    let offsets: [u64;3] = [0,256000,256064]
+    let offsets: [u64;3] = if electra { [0,1536,3072] } else { [0,256000,256064] }
     if Inference.allocate(ctx,[22,0,0],1076064,64,mut r[3..4])!=0 || r[3]==0 { return false }
     for i in 0..3 {
         let arg: [u32;78] = [0;78]
         arg[0] = 4
-        if Inference.argument(api[3],graph,i.to_u32(),mut arg)!=0 || !valid_argument(arg,i,shape) { return false }
+        if Inference.argument(api[3],graph,i.to_u32(),mut arg)!=0 { return false }
+        if electra { if !electra_argument(arg,i) { return false } }
+        else if !valid_argument(arg,i,shape) { return false }
         if Inference.bind(api[4],graph,i.to_u32(),r[3]+offsets[i])!=0 { return false }
     }
     let group: [u64;5] = [6,0,0,0,0]

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Omarchy serializes calls. Detach capture so a second call can stop it.
+set -euo pipefail
+app="$(dirname "$(readlink -f "$0")")/lulabye-preview"
+[[ $# == 1 && -x $app ]] || exit 1
+case $1 in
+  stop) exec "$app" stop ;;
+  start|toggle)
+    exec setsid -f "$app" "$1" --type --mode "${LULABYE_MODE:-accurate}" </dev/null >/dev/null 2>&1 ;;
+  *) exit 1 ;;
+esac

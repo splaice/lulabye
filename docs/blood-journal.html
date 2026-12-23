@@ -4,6 +4,25 @@ body{background:#151518;color:#eee9e4;font:17px/1.6 system-ui;margin:0 auto;max-
 </style>
 <header><small>LULABYE  /  BLOOD  /  ENGINEERING NOTES</small><h1>Inside the Blood transcription engines</h1><p>From individual kernels to complete speech recognition. Phases 23–27 included local DeepSeek trials through pi-wave. Phases 27.5 through 40 were implemented directly, without DS4 or pi-wave. Phase 40 compares the Small and Medium releases across 146 readers and checks a public subset against Superwhisper Cloud.</p></header>
 <!-- newest -->
+<article id="58"><small>55–58 &nbsp; / &nbsp; DAILY DICTATION</small>
+<h2>Accurate now runs in 229 ms on the paired file test</h2>
+<p>The preview is active for Omarchy dictation in Accurate mode. The stable package remains installed. To switch back, run <code>omarchy dictation use lulabye</code>.</p>
+<table><thead><tr><th>Median file</th><th>Phase 54</th><th>Phase 58</th><th>Goal</th></tr></thead><tbody>
+<tr><td>Fast</td><td>186 ms</td><td>140 ms</td><td>120 ms</td></tr>
+<tr><td>Accurate</td><td>389 ms</td><td>229 ms</td><td>350 ms</td></tr></tbody></table>
+<p>We alternated which build ran first across the same 20 public clips on battery. Timings varied. In a separate run the new package took 210 ms and 316 ms respectively. Fast still missed its target. These figures include process startup and exclude typing time.</p>
+<h2>55–56 · Less waiting and a local neural scorer</h2>
+<p>The two larger models start loading while the microphone is open. Accurate runs the acoustic workers concurrently. Fast overlaps file decoding with formatter startup. Peak memory was 142.2 MB for the largest child process. Several workers can be resident at once.</p>
+<p>Blood now runs ELECTRA Small directly through Level Zero. All 4,909 saved candidate score sequences matched the OpenVINO reference exactly. The saved 876-clip evaluation gives Accurate 566 word errors in 17,889 words before formatting (3.16%) and 584 afterwards (3.26%). The package reproduced the expected text on the 20 paired clips.</p>
+<h2>57 · A harder test for questions</h2>
+<p>We compared both local modes with Superwhisper Cloud on 15 public MINDS-14 requests about joint accounts, balances and payments. Only these public clips went to Cloud. The 168-word references sometimes omit greetings, fillers and follow-up questions. We added punctuation by hand.</p>
+<table><thead><tr><th>Spoken requests</th><th>Word errors</th><th>Initial F1</th><th>Revised F1</th></tr></thead><tbody>
+<tr><td>Fast</td><td>16</td><td>54.9%</td><td>79.2%</td></tr>
+<tr><td>Accurate</td><td>17</td><td>58.8%</td><td>71.7%</td></tr>
+<tr><td>Cloud</td><td>14</td><td>81.6%</td><td>81.6%</td></tr></tbody></table>
+<p>We used these examples to improve contracted questions, greetings and mid-utterance boundaries. The revised scores measure a fix on the same examples. Cloud led this small comparison on both metrics. A broader independent dictation set is still needed.</p>
+<h2>58 · Desktop rollout</h2>
+<p>Both modes passed private Wayland tests for typing, clipboard delivery and detached start and stop using prerecorded public speech. We verified the installed command with a public file. Live microphone use remains untested. The preview changes the Omarchy provider and leaves direct bindings to the stable executable alone.</p></article>
 <article id="54"><small>50–54 &nbsp; / &nbsp; PUNCTUATED DICTATION</small>
 <h2>Fast and Accurate now produce punctuated text</h2>
 <p>Both modes found most of the punctuation in 20 shared recordings. Superwhisper Cloud still transcribed more words correctly. On the same 406 words, Cloud made eight errors, Accurate made 14 and Fast made 21.</p>

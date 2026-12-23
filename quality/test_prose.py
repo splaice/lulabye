@@ -51,6 +51,9 @@ class Prose(unittest.TestCase):
                 "Dr. Smith uses OpenAI and GitHub.",
             ),
             ("check the n p u and wi fi", "Check the NPU and Wi-Fi."),
+            ("what's the price.", "What's the price?"),
+            ("hi, can you check Thank you", "Hi, can you check? Thank you."),
+            ("it looks very good How do I pay", "It looks very good. How do I pay?"),
             ("what time is it", "What time is it?"),
             ("when we finish we'll call", "When we finish we'll call."),
             (

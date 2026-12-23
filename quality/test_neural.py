@@ -2,13 +2,23 @@
 
 import json
 import unittest
+from unittest.mock import patch
 
-from neural import acceptable, choose, encode, evaluate, pieces
+from electra_runtime import encode, pieces, rescore
+from neural import acceptable, choose, evaluate
 from neural_candidates import fresh, splits, work
 from score import base
 
 
 class NeuralTest(unittest.TestCase):
+    def test_protocol(self):
+        for payload in ("", "incomplete", "CHUNK|one\ntwo", "CHUNK|one\nabc|two\none"):
+            with self.assertRaises(ValueError):
+                rescore(payload)
+        self.assertEqual(rescore("CHUNK| one\nCHUNK| two\none two"), "one two")
+        with patch("electra_runtime.infer", return_value=[[[0.0]], [[-3.0]]]):
+            self.assertEqual(rescore("CHUNK|one\n09999000000000|two\none"), "two")
+
     def test_tokens(self):
         self.assertEqual(pieces("It's"), pieces("it") + pieces("'") + pieces("s"))
         self.assertEqual(pieces("hello"), [7592])

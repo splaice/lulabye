@@ -62,7 +62,7 @@ open("received", "wb").write(data)
                     assert (d/"received").read_bytes() == expected
                 finally:
                     terminal.terminate()
-            if sys.argv[1:] == ["--timing"]:
+            if sys.argv[1:] == ["--timing"] or (sys.argv[1:] == ["--preview"] and os.getenv("LULABYE_PREVIEW_TIMING")):
                 from release_time import benchmark
                 benchmark(root, d, env, wait_for, run)
             # Replace only the audio source. Use the real compositor and clipboard.
@@ -81,6 +81,22 @@ open("received", "wb").write(data)
                     assert run("wl-paste","-n") == expected
                 finally:
                     p.terminate()
+            if sys.argv[1:] == ["--preview"]:
+                # Exercise detached Omarchy start/stop and typed output together.
+                adapter = exe.resolve().with_name("omarchy-dictation-lulabye-preview")
+                for name in ("started", "received", "ready"):
+                    (d/name).unlink(missing_ok=True)
+                with sp.Popen(["foot", "-c", "/dev/null", d/"receiver"], cwd=d, env=env,
+                              stdout=sp.DEVNULL) as terminal:
+                    try:
+                        wait_for(d/"ready")
+                        run(adapter, "start")
+                        wait_for(d/"started")
+                        run(adapter, "stop")
+                        wait_for(d/"received")
+                        assert (d/"received").read_bytes() == expected
+                    finally:
+                        terminal.terminate()
         finally:
             compositor.terminate()
 print("Private Sway typing and clipboard passed")

@@ -1,0 +1,51 @@
+namespace lulabye
+
+// Exactly eight rows of 48 little-endian int32 IDs per batch.
+fn rescore() -> u8 needs { Files, Inference, std.mem.Arena, std.sys.Env } {
+    let args = std.os.args()
+    if args.len()!=1 { return 1 }
+    let fd = Files.open(path_c(args[0]),524288,0)
+    if fd<0 { return 1 }
+    defer { Files.close(fd) }
+    let size = Files.seek(fd,0,2)
+    if size<200 || size>134217728 { return 1 }
+    let blob = Files.map(0,size.to_u64(),1,1,fd,0)
+    if blob==0 || blob==std.u64.MAX { return 1 }
+    defer { Files.unmap(blob,size.to_u64()) }
+    let length = native_length(blob,size.to_u64())
+    let r: [u64;7]=[0;7]
+    defer { close_request(r) }
+    if length==0 || !open_network(blob,length,[0,0,0,0],true,mut r) { return 2 }
+    let buf: [u8;1536]=[0;1536]
+    let ids: [u64;192]=[0;192]
+    let mask: [f32;384]=[0.0f32;384]
+    while true {
+        let used=0u64
+        while used<1536 {
+            let n=Files.read(0,mut buf[used..1536])
+            if n==0 && used==0 { return 0 }
+            if n<=0 { return 3 }
+            used=used+n.to_u64()
+        }
+        for i in 0..384 {
+            let id=buf[i*4].to_u64()+256*buf[i*4+1].to_u64()
+            if id>=30522 || buf[i*4+2]!=0 || buf[i*4+3]!=0 { return 3 }
+            if i%2==0 { ids[i/2]=id } else { ids[i/2]=ids[i/2]+(id<<32) }
+            mask[i]=if id==0 { -10000.0f32 } else { 0.0f32 }
+        }
+        Inference.write_count(r[3],ids,1536)
+        Inference.write_data(r[3]+1536,mask,1536)
+        if infer(r)!=0 { return 4 }
+        Inference.read_bytes(mut buf,r[3]+3072,1536)
+        if Files.write(1,buf)!=1536 { return 5 }
+    }
+    1
+}
+
+pub fn main() -> u8 {
+    provide { std.Unsafe } {
+        provide { std.sys.Host, std.os.Libc, std.mem.Arena, Files, Inference } {
+            rescore()
+        }
+    }
+}
