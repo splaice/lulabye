@@ -1,6 +1,9 @@
 # English sentence cleanup. Use --raw to bypass all formatting.
 capitalize = true
 punctuate = true
+remove_fillers = true
+self_correct = true
+style = "prose"
 
 # Case-insensitive whole phrases. The longest matching phrase wins.
 [replacements]

@@ -10,9 +10,9 @@ source revisions, conversion steps, test inputs and model preparation.
 From the repo root after building the local archive, run
 
 ```sh
-mkdir -p .build/preview-58
-bsdtar -xf dist/lulabye-preview-0.1.0-58-x86_64.pkg.tar.zst -C .build/preview-58
-app="$PWD/.build/preview-58/usr/bin/lulabye-preview"
+mkdir -p .build/preview-62
+bsdtar -xf dist/lulabye-preview-0.1.0-62-x86_64.pkg.tar.zst -C .build/preview-62
+app="$PWD/.build/preview-62/usr/bin/lulabye-preview"
 "$app" file .build/quality/audio/237-134500-0027.wav
 "$app" file .build/quality/audio/237-134500-0027.wav --mode accurate
 ```
@@ -70,7 +70,7 @@ check, not an independent estimate of dictation quality.
 The Omarchy adapter defaults to Accurate and types into the focused window.
 The separate launcher defaults to Fast. With the stable lulabye provider
 active, install the extracted build for the current account using
-`bash preview/install-user.sh .build/preview-58/usr/lib/lulabye-preview`.
+`bash preview/install-user.sh .build/preview-62/usr/lib/lulabye-preview`.
 This adds two commands in ~/.local/bin and selects lulabye-preview. Switch
 back with `omarchy dictation use lulabye`. The standalone stable launcher
 and any bindings that invoke it directly are unchanged.
@@ -78,3 +78,28 @@ and any bindings that invoke it directly are unchanged.
 The ELECTRA Small discriminator from google/electra-small-discriminator
 uses the model and vocabulary prepared in quality/README.md. The archive
 is local to this machine. Do not redistribute it.
+
+## Conversation and styles
+
+Prose cleanup can split a follow-up question after a comma. It removes
+hesitations such as “um” and “uh” and handles interrupted pronouns.
+Explicit cues such as “I mean”, “make that”, “sorry” and “scratch that”
+can replace a single weekday, relative day, color or simple number with
+another of the same kind. Names and longer revisions are left alone.
+These are English heuristics. Use --raw for verbatim recognition or put
+`remove_fillers = false` or `self_correct = false` before [replacements]
+in the vocabulary file to disable either rule.
+
+Select a style with --style, LULABYE_STYLE or the top-level style setting,
+in that order of precedence. The default is prose. Chat omits the final
+period on a short message. Email separates a named greeting and sign-off
+when the model supplies the punctuation and name capitalization. Code
+turns spoken underscore, dot, slash, dash, open paren and close paren
+into symbols. It skips prose punctuation and speech repairs. It cannot
+recover exact identifier casing. Styles are explicit and use no window
+inspection. Clipboard output preserves new paragraphs.
+
+To update an active version 58 user preview, run
+`bash preview/upgrade-user.sh .build/preview-62/usr/lib/lulabye-preview`.
+The previous install remains on disk. Use
+`bash preview/upgrade-user.sh --rollback` to point both commands back to it.

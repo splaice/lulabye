@@ -3,7 +3,6 @@
 
 import os
 import resource
-import subprocess as sp
 import sys
 from pathlib import Path
 
@@ -11,7 +10,7 @@ root = Path(__file__).resolve().parent
 sys.path.insert(0, str(root))
 
 
-def config():
+def config(style=None):
     import tomllib
 
     settings = tomllib.loads((root / "vocabulary.toml").read_text())
@@ -26,6 +25,9 @@ def config():
         custom = tomllib.loads(buf.decode())
         settings["replacements"].update(custom.pop("replacements", {}))
         settings.update(custom)
+    style = style or os.getenv("LULABYE_STYLE")
+    if style:
+        settings["style"] = style
     return settings
 
 
@@ -58,7 +60,7 @@ def process(args, path, fds=(), warm=None):
             )
         from prose import render, restore
 
-        settings = None if args.raw else (args.settings if warm else config())
+        settings = None if args.raw else (args.settings if warm else config(args.style))
 
         def receive(name):
             p = jobs[name]
@@ -126,7 +128,7 @@ def capture(args):
                     from prose import render, restore
 
                     if not args.raw:
-                        args.settings = config()
+                        args.settings = config(args.style)
                         # Compile the English patterns while the user speaks.
                         render(restore("hello"), args.settings)
                     if args.mode == "accurate":
@@ -197,6 +199,7 @@ def main():
         choices=["fast", "accurate"],
         default=os.getenv("LULABYE_MODE", "fast"),
     )
+    parser.add_argument("--style", choices=["prose", "chat", "email", "code"])
     parser.add_argument("--raw", action="store_true")
     parser.add_argument("--type", action="store_true")
     parser.add_argument("--device", choices=["CTC"])
@@ -213,9 +216,15 @@ def main():
 
 
 if __name__ == "__main__":
+    # The Fast pipe already has a parent handling worker lifetime.
+    failures = (OSError, ValueError, TypeError, RecursionError)
+    if sys.argv[1:] != ["--fast-pipe"]:
+        import subprocess as sp
+
+        failures += (sp.SubprocessError,)
     try:
         main()
-    except (OSError, sp.SubprocessError, ValueError, TypeError, RecursionError):
+    except failures:
         sys.exit(
             "lulabye-preview failed. Check the NPU, audio, vocabulary and desktop tools."
         )

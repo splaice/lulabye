@@ -4,6 +4,20 @@ body{background:#151518;color:#eee9e4;font:17px/1.6 system-ui;margin:0 auto;max-
 </style>
 <header><small>LULABYE  /  BLOOD  /  ENGINEERING NOTES</small><h1>Inside the Blood transcription engines</h1><p>From individual kernels to complete speech recognition. Phases 23–27 included local DeepSeek trials through pi-wave. Phases 27.5 through 40 were implemented directly, without DS4 or pi-wave. Phase 40 compares the Small and Medium releases across 146 readers and checks a public subset against Superwhisper Cloud.</p></header>
 <!-- newest -->
+<article id="62"><small>59–62 &nbsp; / &nbsp; CONVERSATIONAL DICTATION</small>
+<h2>Follow-up questions get their own sentences</h2>
+<p>“We finished early, could you review it.” now becomes “We finished early. Could you review it?” The formatter recognizes question tags and preserves conditions such as “If you’re free, can you call?”</p>
+<p>The preview removes common hesitations and interrupted pronouns. “Um, move it to Friday, I mean Saturday” becomes “Move it to Saturday.” Corrections require a cue and matching kinds of single values, such as colors, simple numbers or days. Longer revisions, names and emphasis stay in the text. These rules can misread literal speech. Use <code>--raw</code> for unedited recognition.</p>
+<h2>What changed on the spoken requests</h2>
+<table><thead><tr><th>15 clips</th><th>Word errors</th><th>Punctuation F1</th></tr></thead><tbody>
+<tr><td>Fast</td><td>16 → 14</td><td>79.2% → 80.0%</td></tr>
+<tr><td>Accurate</td><td>17 → 15</td><td>71.7% → 76.0%</td></tr>
+<tr><td>Cloud, saved</td><td>14</td><td>81.6%</td></tr></tbody></table>
+<p>These are the same 168 reference words used during development. Some references omit fillers or whole phrases, so the score rewards some deletions. No new audio went to Cloud. Both local modes kept their punctuation scores on the 20 audiobook clips.</p>
+<h2>Explicit styles and startup time</h2>
+<p>Prose remains the default. Chat drops final periods on short replies. Email separates named greetings and sign-offs. Code converts spoken symbols into punctuation. The style is selected explicitly without inspecting active windows.</p>
+<p>We cached normalized words, skipped cleanup passes when there were no relevant cues and reduced Python startup work. Alternating versions 58 and 62 on the same 20 files gave median times of 210 to 193 ms for Fast and 315 to 301 ms for Accurate. Fast missed its 120 ms goal. Accurate stayed below 350 ms. Timings vary across sessions and exclude keyboard delivery.</p>
+<p>The installed preview uses Accurate with prose formatting. Both modes passed private Wayland tests with recorded public speech. Run <code>bash preview/upgrade-user.sh --rollback</code> from the project to return to version 58.</p></article>
 <article id="58"><small>55–58 &nbsp; / &nbsp; DAILY DICTATION</small>
 <h2>Accurate now runs in 229 ms on the paired file test</h2>
 <p>The preview is active for Omarchy dictation in Accurate mode. The stable package remains installed. To switch back, run <code>omarchy dictation use lulabye</code>.</p>

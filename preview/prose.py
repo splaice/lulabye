@@ -1,7 +1,6 @@
 """Render CTC words without letting punctuation influence the lexical vote."""
 
 import re
-from dataclasses import dataclass
 
 from voting import align, vote, words
 
@@ -10,14 +9,13 @@ MARK = re.compile(r"[,.!?]")
 END = (".", "?", "!")
 
 
-@dataclass
 class Token:
-    text: str
-    mark: str = ""
+    __slots__ = ("key", "mark", "text")
 
-    @property
-    def key(self):
-        return words(self.text)[0]
+    def __init__(self, text, mark=""):
+        self.text = text
+        self.mark = mark
+        self.key = words(text)[0]
 
 
 def tokens(text):
@@ -63,7 +61,10 @@ def restore(fast, parakeet=None, medium=None):
 
 
 def question(sentence):
-    prefix = re.sub(r"^(?:hi|hello|hey|um|okay),? +", "", sentence.lower())
+    sentence = re.sub(r"^(?:if|when|once) [^,]+, +", "", sentence, flags=re.IGNORECASE)
+    prefix = re.sub(
+        r"^(?:(?:hi|hello|hey|um|okay|ok|well|so|yes|no),? +)+", "", sentence.lower()
+    )
     prefix = " ".join(prefix.split()[:5])
     if re.match(r"^(?:what|where|when|who|how|why)[’']s\b", prefix):
         return True
@@ -271,14 +272,271 @@ def replacements(text, config):
     return re.sub(pattern, lambda m: lut[m[0].lower()], text, flags=re.IGNORECASE)
 
 
+FILLERS = {"um", "uh", "uhm", "umm", "uhh"}
+INTRO = {"hi", "hey", "hello", "okay", "ok", "well", "yes", "no", "so", "thanks"}
+DAYS = {
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+    "today",
+    "tomorrow",
+    "yesterday",
+}
+COLORS = {
+    "red",
+    "blue",
+    "green",
+    "yellow",
+    "black",
+    "white",
+    "purple",
+    "orange",
+    "pink",
+    "gray",
+    "grey",
+    "brown",
+}
+REPAIRS = (
+    ("no", "make", "that"),
+    ("sorry", "make", "that"),
+    ("make", "that"),
+    ("i", "mean"),
+    ("sorry",),
+    ("scratch", "that"),
+)
+
+
+REPAIR_STARTS = {cue[0] for cue in REPAIRS}
+
+
+def without_fillers(seq):
+    out = []
+    for i, t in enumerate(seq):
+        before = out[-1] if out else None
+        after = seq[i + 1] if i + 1 < len(seq) else None
+        if (
+            t.key not in FILLERS
+            or t.text.isupper()
+            or (
+                before
+                and before.key
+                in {
+                    "word",
+                    "say",
+                    "says",
+                    "said",
+                    "spell",
+                    "spelled",
+                    "type",
+                    "write",
+                    "an",
+                    "the",
+                    "called",
+                    "quote",
+                    "letter",
+                    "sound",
+                    "means",
+                    "uh",
+                }
+            )
+            or (
+                after
+                and after.key in {"huh", "oh", "uh", "means", "stands"}
+                and t.key == "uh"
+            )
+            or (after and after.key in {"means", "stands"})
+        ):
+            # A pronoun restart separated by hesitation is usually a false start.
+            if (
+                before
+                and i
+                and seq[i - 1].key in FILLERS
+                and before.mark not in END
+                and before.key == t.key
+                and t.key in {"i", "we", "you", "they", "he", "she"}
+            ):
+                out.pop()
+            out.append(t)
+            continue
+        if before and before.mark not in END:
+            if t.mark in END:
+                out[-1] = Token(before.text, t.mark)
+            elif (
+                before.mark == ","
+                and before.key not in INTRO
+                and after
+                and not question(" ".join(x.text for x in seq[i + 1 : i + 5]))
+            ):
+                out[-1] = Token(before.text)
+    return out or seq
+
+
+def same_kind(old, new):
+    for group in (DAYS, COLORS):
+        if old in group and new in group:
+            return True
+    return (old in DIGITS or old.isdecimal()) and (new in DIGITS or new.isdecimal())
+
+
+def correct(seq):
+    # Replace one value only. Never infer how much of a preceding clause to erase.
+    out = []
+    keys = [t.key for t in seq]
+    i = 0
+    while i < len(seq):
+        if keys[i] not in REPAIR_STARTS:
+            out.append(seq[i])
+            i += 1
+            continue
+        for cue in REPAIRS:
+            j = i + len(cue)
+            if not out or j >= len(seq) or tuple(keys[i:j]) != cue:
+                continue
+            if out[-1].mark in END or any(t.mark in END for t in seq[i:j]):
+                continue
+            old, new = out[-1].key, keys[j]
+            if not same_kind(old, new):
+                continue
+            if old in DIGITS or old.isdecimal():
+                left = out[-2].key if len(out) > 1 else ""
+                right = keys[j + 1] if j + 1 < len(seq) else ""
+                if any(
+                    x in DIGITS
+                    or x.isdecimal()
+                    or x in {"hundred", "thousand", "million", "point"}
+                    for x in (left, right)
+                ):
+                    continue
+            out[-1] = seq[j]
+            i = j + 1
+            break
+        else:
+            out.append(seq[i])
+            i += 1
+    return out
+
+
+def starts_turn(current, seq, i):
+    if not current or i + 1 >= len(seq):
+        return False
+    token = seq[i]
+    comma = current[-1].endswith(",")
+    if not comma and not token.text[0].isupper():
+        return False
+    if len(current) < 2 or (len(current) < 4 and not comma):
+        return False
+    if all(w.rstrip(",").lower() in INTRO for w in current):
+        return False
+    prefix = " ".join(t.text for t in seq[i : i + 5])
+    if token.key == "thank" and seq[i + 1].key == "you":
+        return bool(question(" ".join(current))) or token.text == "Thank"
+    if not question(prefix) or token.key in INTRO:
+        return False
+    # A lowercase auxiliary after a comma may still belong to the subject
+    # ("That, after all, is the point"). Require a direct conversational cue.
+    if not token.text[0].isupper() and not (
+        token.key in {"how", "hows", "what", "whats", "where", "wheres", "why", "when"}
+        or (
+            token.key
+            in {"can", "could", "would", "will", "do", "did", "are", "have", "should"}
+            and seq[i + 1].key in {"you", "i", "we"}
+        )
+    ):
+        return False
+    if current[-1].rstrip(",").lower() in {
+        "and",
+        "or",
+        "but",
+        "because",
+        "if",
+        "that",
+        "whether",
+        "wonder",
+        "know",
+        "ask",
+        "asked",
+        "say",
+        "says",
+        "said",
+        "like",
+        "about",
+    }:
+        return False
+    return current[0].lower().rstrip(",") not in {
+        "if",
+        "when",
+        "while",
+        "unless",
+        "before",
+        "after",
+        "since",
+        "although",
+        "once",
+        "until",
+        "given",
+        "assuming",
+    }
+
+
+def code_text(seq, config):
+    # Only named symbols change. Do not invent capitalization, punctuation,
+    # numbers, paragraphs or speech repairs in an identifier or code snippet.
+    text = " ".join(t.text for t in seq)
+    symbols = {
+        "underscore": "_",
+        "dot": ".",
+        "slash": "/",
+        "dash": "-",
+        "open paren": "(",
+        "close paren": ")",
+    }
+    text = re.sub(
+        r"\b(?:underscore|dot|slash|dash|open paren|close paren)\b",
+        lambda m: symbols[m[0].lower()],
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(r" *([_./-]) *", r"\1", text)
+    text = re.sub(r" *\( *", "(", text)
+    text = re.sub(r" *\)", ")", text)
+    return replacements(text, config)
+
+
+def email_text(text):
+    # Only split an explicit greeting and a short named sign-off.
+    text = re.sub(
+        r"^(Hi|Hello|Dear) ([A-Z][a-z]+)[,.] +([a-zA-Z])",
+        lambda m: f"{m[1]} {m[2]},\n\n{m[3].upper()}",
+        text,
+    )
+    return re.sub(
+        r"(?<=[.?!]) +((?:Thanks|Regards|Best),? [A-Z][a-z]+)\.$", r"\n\n\1", text
+    )
+
+
 def render(seq, config=None, raw=False):
     if raw:
         return " ".join(t.text + t.mark for t in seq)
     config = config or {}
+    style = config.get("style", "prose")
+    if style == "code":
+        return code_text(seq, config)
+    if style not in ("prose", "chat", "email"):
+        raise ValueError("Unknown dictation style")
     cap = config.get("capitalize", True)
     punct = config.get("punctuate", True)
-    if type(cap) != bool or type(punct) != bool:
+    fillers = config.get("remove_fillers", True)
+    repairs = config.get("self_correct", True)
+    if not all(type(v) is bool for v in (cap, punct, fillers, repairs)):
         raise ValueError("Invalid formatting settings")
+    if fillers and any(t.key in FILLERS for t in seq):
+        seq = without_fillers(seq)
+    if repairs and any(t.key in REPAIR_STARTS for t in seq):
+        seq = correct(seq)
     paragraphs = []
     sentences = []
     current = []
@@ -303,8 +561,14 @@ def render(seq, config=None, raw=False):
         if (
             punct
             and mark in ("", ".")
-            and question(phrase)
-            and "," not in " ".join(phrase.split()[1:3])
+            and (
+                question(phrase)
+                or re.search(
+                    r", (?:right|isn't it|don't you|aren't you|won't you|can we|shall we)$",
+                    phrase,
+                    re.IGNORECASE,
+                )
+            )
         ):
             mark = "?"
         sentences.append(phrase + ((mark or ".") if punct else ""))
@@ -334,32 +598,7 @@ def render(seq, config=None, raw=False):
             paragraph()
             i += 2
             continue
-        if (
-            punct
-            and len(current) >= 4
-            and i + 1 < len(seq)
-            and token.text
-            in (
-                "Who",
-                "What",
-                "How",
-                "When",
-                "Where",
-                "Why",
-                "Can",
-                "Could",
-                "Would",
-                "Do",
-                "Does",
-                "Are",
-                "Is",
-                "Thank",
-            )
-            and (
-                question(token.text + " " + seq[i + 1].text)
-                or (key == "thank" and seq[i + 1].key == "you")
-            )
-        ):
+        if punct and starts_turn(current, seq, i):
             finish("")
         if punct and len(current) >= 4 and token.text in ("However", "Then"):
             finish("")
@@ -373,7 +612,17 @@ def render(seq, config=None, raw=False):
         if (
             punct
             and not current
-            and key in ("however", "therefore", "meanwhile", "finally", "yes", "no")
+            and key
+            in (
+                "however",
+                "therefore",
+                "meanwhile",
+                "finally",
+                "yes",
+                "no",
+                "okay",
+                "ok",
+            )
             and i + 1 < len(seq)
             and not token.mark
         ) and (
@@ -397,4 +646,9 @@ def render(seq, config=None, raw=False):
         i += 1
     finish("")
     paragraph()
-    return "\n\n".join(paragraphs)
+    text = "\n\n".join(paragraphs)
+    if style == "email" and punct:
+        return email_text(text)
+    if style == "chat" and len(seq) <= 8 and not any(t.mark in END for t in seq[:-1]):
+        return text.removesuffix(".")
+    return text
