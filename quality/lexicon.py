@@ -1,0 +1,17 @@
+"""Build the optional sorted word list from an unmodified cmudict 1.1.1 wheel."""
+
+import hashlib
+import re
+import shutil
+import sys
+from pathlib import Path
+
+source = Path(sys.argv[1])
+dest = Path(sys.argv[2])
+data = (source / "cmudict.dict").read_bytes()
+if hashlib.sha256(data).hexdigest() != "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22":
+    raise SystemExit("Unexpected CMUdict digest")
+words = set(re.findall(rb"^([a-z']+) ", data, re.MULTILINE))
+dest.parent.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(source / "LICENSE", dest.with_suffix(".LICENSE"))
+dest.write_bytes(b"\n".join(sorted(words)) + b"\n")

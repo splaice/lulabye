@@ -89,3 +89,38 @@ test "spectral gate ignores padding and preserves stable digital silence" {
     assert data[0] == -16.635532 && data[54] == 99.0
     assert !suppress(mut data,0,50)
 }
+
+test "lexicon lookup requires exact spelling at either edge" {
+    let words: [u8;8] = [97,10,98,98,10,99,99,10]
+    assert known_word(words,[97])
+    assert known_word(words,[98,98])
+    assert known_word(words,[99,99])
+    assert !known_word(words,[98])
+    assert !known_word(words,[99,99,99])
+    assert !known_word([], [97])
+    assert !known_word([97,10,98],[99])
+    assert !has_unknown(words,[32,97,32,98,98])
+    assert has_unknown(words,[97,32,98])
+}
+
+test "lexicon replaces only unknown spellings and preserves word count" {
+    let words: [u8;5] = [97,10,98,98,10]
+    assert improves(words,[32,97,32,98],[97,32,98,98])
+    assert !improves(words,[97,32,98],[98,98,32,98,98])
+    assert !improves(words,[98],[97,32,98,98])
+    assert !improves(words,[98,32,97],[97])
+    assert !improves(words,[98],[99])
+    assert !improves(words,[98],[98])
+}
+
+test "lexicon respects acoustic cutoff and keeps greedy IDs on rejection" {
+    let s: [f32;1025] = [-40.0;1025]
+    let ids: [u32;1] = [1]
+    s[1] = 0.0
+    s[2] = -4.0
+    assert beam_rank(s,1,mut ids,[97,10],[120,98,97],[0,1,2,3],[98]) == 2
+    assert ids[0] == 1
+    s[2] = -1.0
+    assert beam_rank(s,1,mut ids,[97,10],[120,98,97],[0,1,2,3],[98]) == 1
+    assert ids[0] == 2
+}

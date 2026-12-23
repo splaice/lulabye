@@ -25,18 +25,18 @@ extern service Inference {
     fn read_data(@ptr mut dst: [f32], src: u64, bytes: u64) -> u64 = "memcpy"
 }
 
-fn load_request(blob: u64, size: u64) -> u64 needs { Inference } {
+fn load_request(blob: u64, size: u64) -> [u64;1] needs { Inference } {
     let core: [u64;1] = [0]
-    if Inference.core(mut core) != 0 { return 0 }
+    if Inference.core(mut core) != 0 { return [0] }
     defer { Inference.release(core[0]) }
     let model: [u64;1] = [0]
-    if Inference.load(core[0], blob, size, c"NPU", mut model) != 0 { return 0 }
+    if Inference.load(core[0], blob, size, c"NPU", mut model) != 0 { return [0] }
     defer { Inference.free_model(model[0]) }
     let n: [u64;1] = [0]
     let request: [u64;1] = [0]
     if Inference.inputs(model[0],mut n) != 0 || n[0] != 2 ||
-        Inference.request(model[0],mut request) != 0 { return 0 }
-    request[0]
+        Inference.request(model[0],mut request) != 0 { return [0] }
+    request
 }
 
 fn tensor_kind(t: u64) -> u64 needs { Inference } {
@@ -58,12 +58,12 @@ fn tensor_kind(t: u64) -> u64 needs { Inference } {
     0
 }
 
-fn feed(req: u64, data: [f32], count: u64) -> bool needs { Inference } {
+fn feed(req: [u64], data: [f32], count: u64) -> bool needs { Inference } {
     if count < 2 || count > 800 || data.len() != 64000 { return false }
     let seen: u64 = 0
     for i in 0..2 {
         let t: [u64;1] = [0]
-        if Inference.input(req,i,mut t) != 0 { return false }
+        if Inference.input(req[0],i,mut t) != 0 { return false }
         defer { Inference.free_tensor(t[0]) }
         let kind = tensor_kind(t[0])
         let ptr: [u64;1] = [0]
@@ -79,9 +79,9 @@ fn feed(req: u64, data: [f32], count: u64) -> bool needs { Inference } {
     seen == 3
 }
 
-fn fetch(req: u64, frames: u64, mut scores: [f32]) -> bool needs { Inference } {
+fn fetch(req: [u64], frames: u64, mut scores: [f32]) -> bool needs { Inference } {
     let t: [u64;1] = [0]
-    if frames < 2 || frames > 800 || scores.len() != 205000 || Inference.output(req,0,mut t) != 0 { return false }
+    if frames < 2 || frames > 800 || scores.len() != 205000 || Inference.output(req[0],0,mut t) != 0 { return false }
     defer { Inference.free_tensor(t[0]) }
     let ptr: [u64;1] = [0]
     if tensor_kind(t[0]) != 2 || Inference.data(t[0],mut ptr) != 0 || ptr[0] == 0 { return false }
@@ -92,6 +92,6 @@ fn fetch(req: u64, frames: u64, mut scores: [f32]) -> bool needs { Inference } {
 
 fn cache_mapping() -> i32 { 2 }
 
-fn ready(r: u64) -> bool { r != 0 }
-fn close_request(r: u64) needs { Inference } { Inference.close(r) }
-fn infer(r: u64) -> i32 needs { Inference } { Inference.infer(r) }
+fn ready(r: [u64]) -> bool { r.len() == 1 && r[0] != 0 }
+fn close_request(r: [u64]) needs { Inference } { Inference.close(r[0]) }
+fn infer(r: [u64]) -> i32 needs { Inference } { Inference.infer(r[0]) }

@@ -10,7 +10,7 @@ fn speech_end(audio: [f32]) -> u64 {
     audio.len()
 }
 
-pub fn transcribe(blob: u64, size_bytes: u64, tokens: [u8], recorded: u64, mut audio: [f32], mut result: [u8]) -> u64 needs { Libm, Inference, std.sys.Clock, std.sys.Env, Files } {
+pub fn transcribe(blob: u64, size_bytes: u64, tokens: [u8], recorded: u64, mut audio: [f32], mut result: [u8]) -> u64 needs { Libm, Inference, std.sys.Clock, std.sys.Env, Files, std.mem.Arena } {
     if recorded > audio.len() { return 0 }
     if recorded < 4000 { return 0 }
     let samples = speech_end(audio[0..recorded])
@@ -42,6 +42,9 @@ pub fn transcribe(blob: u64, size_bytes: u64, tokens: [u8], recorded: u64, mut a
     let floor: f64 = if env("LULABYE_NOISE") == "steady" { 1.0 } else { 0.0 }
     let beam = env("LULABYE_DECODE") == "beam"
     let shifted = env("LULABYE_DECODE") == "vote"
+    let lex = env("LULABYE_DECODE") == "lex"
+    let words = if lex { read_file(env("LULABYE_WORDS"),2097152) } else { Vec.filled(0,0u8) }
+    if lex && words.len() < 2 { return 0 }
     let allocations = std.perf.heap_allocs()
     while pos < samples {
         let size = cut(audio[pos..samples])
@@ -65,6 +68,14 @@ pub fn transcribe(blob: u64, size_bytes: u64, tokens: [u8], recorded: u64, mut a
         let chunk: [u8; 16384] = [0; 16384]
         let len = assemble(ids[0..n], pieces[0..offsets[1025]], offsets, mut chunk)
         if len > chunk.len() { return 0 }
+        if lex && n > 0 && has_unknown(words,chunk[0..len]) {
+            let rows = (count+3)/4
+            let candidate = beam_rank(scores,rows,mut ids,words,pieces[0..offsets[1025]],offsets,chunk[0..len])
+            if candidate <= rows {
+                len = assemble(ids[0..candidate],pieces[0..offsets[1025]],offsets,mut chunk)
+                if len > chunk.len() { return 0 }
+            }
+        }
         if used > 0 && len > 0 && chunk[0] != 32 {
             if used == result.len() { return 0 }
             result[used] = 32

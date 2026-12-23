@@ -4,6 +4,10 @@ namespace lulabye
 // Merge paths before pruning. New extensions can only collide with a
 // carried prefix, since the shorter live prefixes are already unique.
 fn beam_decode(scores: [f32], rows: u64, mut out: [u32]) -> u64 {
+    beam_rank(scores,rows,mut out,[],[],[],[])
+}
+
+fn beam_rank(scores: [f32], rows: u64, mut out: [u32], words: [u8], pieces: [u8], offsets: [u64], original: [u8]) -> u64 {
     if rows == 0 || rows > 200 || scores.len() < rows*1025 || out.len() < rows { return 0 }
     let path: [u32;2400] = [0;2400]
     let lens: [u64;12] = [0;12]
@@ -98,6 +102,86 @@ fn beam_decode(scores: [f32], rows: u64, mut out: [u32]) -> u64 {
         if active == 0 { return 0 }
         bank = next
     }
+    if words.len() > 0 {
+        // Candidates are sorted by mass relative to the leading prefix.
+        // Require at least 5% of that mass and preserve recognized words.
+        let text: [u8;16384] = [0;16384]
+        for i in 0..active {
+            if blank[i]+label[i] < 0.05 { break }
+            let start = (bank+i)*200
+            let ids = path[start..(start+lens[bank+i])]
+            let size = assemble(ids,pieces,offsets,mut text)
+            if size <= text.len() && improves(words,original,text[0..size]) {
+                for j in 0..ids.len() { out[j] = ids[j] }
+                return ids.len()
+            }
+        }
+        // No acceptable candidate. Leave the greedy IDs untouched.
+        return rows+1
+    }
     for p in 0..lens[bank] { out[p] = path[bank*200+p] }
     lens[bank]
+}
+
+// Lower bound search on newline-delimited, sorted ASCII spellings.
+fn known_word(words: [u8], word: [u8]) -> bool {
+    let lo: u64 = 0
+    let hi = words.len()
+    while lo < hi {
+        let start = (lo+hi)/2
+        while start > lo && words[start-1] != 10 { start = start-1 }
+        let end = start
+        while end < hi && words[end] != 10 { end = end+1 }
+        let i: u64 = 0
+        while start+i < end && i < word.len() && words[start+i] == word[i] { i = i+1 }
+        if start+i == end && i == word.len() { return true }
+        if i < word.len() && (start+i == end || words[start+i] < word[i]) {
+            lo = end+1
+        } else {
+            hi = start
+        }
+    }
+    false
+}
+
+fn word_end(text: [u8], start: u64) -> u64 {
+    let end = start
+    while end < text.len() && text[end] != 32 { end = end+1 }
+    end
+}
+
+fn has_unknown(words: [u8], text: [u8]) -> bool {
+    let i: u64 = 0
+    while i < text.len() {
+        let end = word_end(text,i)
+        if end > i && !known_word(words,text[i..end]) { return true }
+        i = end+1
+    }
+    false
+}
+
+// Compare whole words positionally. Do not split, join, or drop words.
+fn improves(words: [u8], original: [u8], candidate: [u8]) -> bool {
+    let i: u64 = 0
+    let j: u64 = 0
+    let changed = false
+    loop {
+        while i < original.len() && original[i] == 32 { i = i+1 }
+        while j < candidate.len() && candidate[j] == 32 { j = j+1 }
+        if i == original.len() || j == candidate.len() {
+            return changed && i == original.len() && j == candidate.len()
+        }
+        let a = word_end(original,i)
+        let b = word_end(candidate,j)
+        let same = a-i == b-j
+        if same {
+            for k in 0..(a-i) { if original[i+k] != candidate[j+k] { same = false } }
+        }
+        if !same {
+            if known_word(words,original[i..a]) || !known_word(words,candidate[j..b]) { return false }
+            changed = true
+        }
+        i = a
+        j = b
+    }
 }

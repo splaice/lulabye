@@ -40,3 +40,53 @@ The standard floating-point export won on total errors. The FP16 result is only 
 An isolated rerun of six alternating pairs in private Sway measured release-to-text medians of 131.2 vs 142.9 ms on 1.5 s and 178.6 vs 188.3 ms on 3 s for Small vs Medium. On 7 s the result was 357.1 vs 326.9 ms, with 65 vs 55 typed bytes. Each model must deliver its own exact formatted file transcript. Timing under concurrent NPU workloads is more variable.
 
 The opt-in comparison used 20 public WAVs with Superwhisper Cloud. `python3 quality/formatted.py` checks the package with default formatting against that existing local result file, when available. It performs no cloud calls. On the clean subset both systems made four normalized word errors in 241 words. On the harder subset Medium made 14 and Cloud made four in 165 words. Default formatting left Medium’s normalized error count unchanged.
+
+## Optional English lexicon experiment
+
+The desktop worker defaults to greedy decoding. Set `LULABYE_DECODE=lex` and
+`LULABYE_WORDS` to a sorted LF-delimited spelling file (at most 2 MiB).
+An absent file in this mode fails the request. The experiment uses 124,926
+spellings from CMUdict. Keep the generated license beside the dictionary.
+
+When a chunk contains an unknown word, the worker revisits its existing NPU
+scores with a six-prefix CTC beam. It accepts the first candidate with at least
+5% of the leading prefix mass that replaces one or more unknown words with
+known spellings, preserves every other word and keeps the same word count.
+This can still change a rare name or technical term. It cannot repair a
+substitution between two known words.
+
+From the project root with the Medium graph and tokens in ctc and the
+original test and validation manifests prepared, run the following in Bash.
+
+```bash
+just blood-desktop
+q=.build/quality
+uv pip install --target "$q/dict" --no-deps cmudict==1.1.1
+python3 quality/lexicon.py "$q/dict/cmudict/data" "$q/lex/words"
+export LULABYE_WORDS="$PWD/$q/lex/words"
+uv run --python 3.12 --with pyarrow==27.0.0 python quality/fixtures.py --extra
+uv run --python 3.12 --with pyarrow==27.0.0 python quality/fixtures.py --validation --extra
+python3 quality/stress.py mix
+for split in '' validation- extra- validation-extra- stress- validation-stress-; do
+    LULABYE_DECODE=greedy python3 quality/stress.py control ./lulabye-desktop "$split"
+    LULABYE_DECODE=lex python3 quality/stress.py strict ./lulabye-desktop "$split"
+    python3 quality/compare.py "${split}control" "${split}strict"
+done
+# Optional, requires the existing cloud.json. This never uploads audio.
+python3 quality/paired.py ./lulabye-desktop
+```
+
+| Sample | Words | Medium errors | With lexicon |
+|---|---:|---:|---:|
+| Original recordings | 5,859 | 233 | 221 |
+| Additional recordings from the same readers | 5,883 | 250 | 239 |
+| All 584 recordings | 11,742 | 483 | 460 |
+| Separate 10 dB noise probes | 3,076 | 208 | 197 |
+| Saved Cloud subset of original recordings | 406 | 18 | 16 |
+
+The combined reduction was 0.196 percentage points (95% paired reader
+bootstrap interval 0.10–0.30). This is exploratory because the selection
+clips informed the rule. The 160 noise probes reuse 80 sentences. The
+saved Cloud result was 8 errors. No Cloud result exists for the larger set.
+Only the first 20 original test clips match Cloud. Ignore the generic
+`paired20` label from score.py for other manifests.

@@ -4,6 +4,29 @@ body{background:#151518;color:#eee9e4;font:17px/1.6 system-ui;margin:0 auto;max-
 </style>
 <header><small>LULABYE  /  BLOOD  /  ENGINEERING NOTES</small><h1>Inside the Blood transcription engines</h1><p>From individual kernels to complete speech recognition. Phases 23–27 included local DeepSeek trials through pi-wave. Phases 27.5 through 40 were implemented directly, without DS4 or pi-wave. Phase 40 compares the Small and Medium releases across 146 readers and checks a public subset against Superwhisper Cloud.</p></header>
 <!-- newest -->
+<article id="46"><small>46 &nbsp; / &nbsp; ENGLISH ACCURACY</small><h2>Two fewer errors on the Cloud comparison</h2>
+<p>On 20 identical public recordings, the optional local decoder made 16 word errors. The installed version made 18 and Superwhisper Cloud made 8. The local decoder corrected “esqui” to “esquire” and “windter” to “winter”. We reused the saved Cloud results. No audio left the machine in this round.</p>
+<table><thead><tr><th>Errors</th><th>Medium</th><th>Lexicon</th><th>Cloud</th></tr></thead><tbody>
+<tr><td>Clean · 241 words</td><td>4</td><td>3</td><td>4</td></tr>
+<tr><td>Harder · 165 words</td><td>14</td><td>13</td><td>4</td></tr>
+<tr><td>All · 406 words</td><td>18</td><td>16</td><td>8</td></tr>
+</tbody></table>
+<p>The harder sample includes plausible words in the wrong context, such as “ball” for “bull”. A spelling check cannot distinguish these.</p><p>An offline diagnostic used the reference transcript to choose the best combination of complete chunks from greedy output and the six beam candidates. Even with the answers it made 9 errors. Expanding to 24 prefixes while retaining six label extensions per frame brought that theoretical best to 8. The actual dictionary still made 16. Matching Cloud would require perfect selection from that set or better alternatives.</p>
+<h2>What held up across 146 readers</h2>
+<table><thead><tr><th>Sample</th><th>Words</th><th>Medium</th><th>Lexicon</th></tr></thead><tbody>
+<tr><td>Original 292</td><td>5,859</td><td>233</td><td>221</td></tr>
+<tr><td>Additional 292</td><td>5,883</td><td>250</td><td>239</td></tr>
+<tr><td>All 584</td><td>11,742</td><td>483</td><td>460</td></tr>
+<tr><td>Noise probes</td><td>3,076</td><td>208</td><td>197</td></tr>
+</tbody></table>
+<p>Word error rate fell from 4.11% to 3.92%. The paired reader bootstrap interval for the reduction was 0.10–0.30 percentage points at 95% confidence. The extra clips use the same readers. We used the original selection set to develop the rule. Noise probes reuse 80 sentences and are counted separately. Clean speech accounted for 19 of the 23 fewer errors.</p>
+<p>Peak worker memory reached 97.6 MB on two minutes of audio. In two runs rotating the order of three decoders across the 20 files, median paired file time changed by −3.4 and +4.3 ms for the lexicon and +54.6 and +48.5 ms for voting. The first run overlapped other tests. These timings exclude desktop delivery.</p>
+</article>
+<article id="45"><small>45 &nbsp; / &nbsp; EXPERIMENT LOG</small><h2>Preserving known words</h2>
+<p>The first trial rewarded fewer unknown words, sometimes splitting a word such as “topsails”. It made 223 errors on the original set and 248 on the additional recordings. The stricter Blood decoder uses 124,926 spellings from CMUdict. For a chunk with an unknown word it searches six prefixes from the existing NPU scores. A replacement must preserve the word count and every known word, correct at least one unknown spelling and retain at least 5% of the leading candidate’s probability mass.</p>
+<p>Retrying chunks with unresolved words on shifted audio reduced 100 selection errors to 99 and left the Cloud comparison unchanged. We kept the single-pass version as an opt-in experiment. The default passed exact reference checks. With the lexicon enabled, two reference suites flagged different text. Inspection showed “sideed left” became “side left” and “thirtyty” became “thirty”, including in the two-minute fixture. Rare names and technical terms still need testing.</p></article>
+<article id="44"><small>44 &nbsp; / &nbsp; EXPERIMENT LOG</small><h2>Voting across shifted audio</h2>
+<p>The worker compares decoded tokens after a 10 ms shift and runs a third pass at 20 ms if the first two disagree and both contain speech. Voting reduced 233 errors to 228 on the original recordings but raised the noise count from 208 to 210. On the 20 shared clips it made 17 errors.</p></article>
 <article id="43"><small>43 &nbsp; / &nbsp; EXPERIMENT LOG</small><h2>Testing the cost of noise suppression</h2>
 <p>Limiting normalization gain on low-variance mel bands increased noise-test errors from 114 to 121 on selection and reduced them from 94 to 93 on validation. A stronger filter using the twentieth percentile in each band produced 160 and 128. Across the unmodified audio the corresponding totals were 234 and 249 versus 233 for the installed worker. Neither filter earns a change to the default.</p><p>We also tried averaging scores from two NPU passes offset by one 10 ms frame. That lost words when label peaks moved into neighboring blank frames. The selection error rate jumped to 14.67%. We stopped that experiment and moved the comparison to decoded token sequences.</p></article>
 <article id="42"><small>42 &nbsp; / &nbsp; EXPERIMENT LOG</small><h2>A wider search did not beat greedy decoding</h2>
