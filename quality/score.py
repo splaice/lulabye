@@ -9,11 +9,9 @@ import sys
 import time
 from pathlib import Path
 
+from voting import words
+
 base = Path(".build/quality")
-
-
-def words(s):
-    return re.findall("[a-z0-9]+", s.lower().replace("’", "").replace("'", ""))
 
 
 def errors(ref, hyp):

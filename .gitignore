@@ -22,3 +22,5 @@
 /npu/__pycache__/
 /overlay/.blood/
 /quality/__pycache__/
+
+/preview/__pycache__/

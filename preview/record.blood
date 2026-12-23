@@ -1,0 +1,32 @@
+namespace lulabye
+fn cache_mapping() -> i32 { 1 }
+
+extern service Preview {
+    fn samples(fd: i32, @ptr audio: [f32], bytes: u64) -> i64 = "write"
+}
+
+// Parent supplies an anonymous WAV with space reserved for the header.
+// Keep the desktop busy lock until the parent closes the control pipe.
+fn preview_record() -> u8 needs { std.os.Libc, Files, Desktop, Preview, std.mem.Arena, std.sys.Env, std.sys.Clock } {
+    let args = std.os.args()
+    if args.len()!=1 || Files.seek(1,0,1)!=44 { return 1 }
+    let mode = if args[0]=="start" { 4u64 } else if args[0]=="stop" { 5u64 } else if args[0]=="toggle" { 3u64 } else if args[0]=="hold" { 2u64 } else { 0u64 }
+    if mode==0 { return 1 }
+    let exe = std.os.self_path() catch { std.os.Errno { .. } => { return 1 } }
+    let root = std.path.parent(exe) catch { std.NotFound { .. } => { return 1 } }
+    let audio = Vec.filled(1920000,0.0f32)
+    let n = record(root,mode,false,mut audio)
+    if n==std.u64.MAX { return 2 }
+    if n<4000 || n>audio.len() || Preview.samples(1,audio,n*4)!=(n*4).to_i64() { return 1 }
+    if Files.write(2,"R")!=1 { return 1 }
+    let done: [u8;1]=[0]
+    if Files.read(0,mut done)==0 { 0 } else { 1 }
+}
+
+pub fn main() -> u8 {
+    provide { std.Unsafe } {
+        provide { std.sys.Host, std.os.Libc, std.mem.Arena, Files, Desktop, Preview } {
+            preview_record()
+        }
+    }
+}

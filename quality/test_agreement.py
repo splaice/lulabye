@@ -3,7 +3,7 @@
 import unittest
 from itertools import product
 
-from agreement import align, vote
+from voting import align, vote
 
 
 class TestAgreement(unittest.TestCase):

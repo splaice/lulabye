@@ -9,7 +9,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from agreement import vote
+from voting import vote
 from neural import alternatives, choose, infer
 from neural_candidates import collect, instrument, work
 from score import base, fixture, measure, words

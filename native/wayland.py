@@ -9,7 +9,7 @@ import time
 root = Path(__file__).resolve().parents[1]
 direct = sys.argv[1:] in (["--direct"], ["--timing"])
 exe = root / ("lulabye-desktop" if direct else "lulabye-native")
-if sys.argv[1:] == ["--timing"] and "LULABYE_TEST_CANDIDATE" in os.environ:
+if sys.argv[1:] in (["--timing"], ["--preview"]) and "LULABYE_TEST_CANDIDATE" in os.environ:
     exe = Path(os.environ["LULABYE_TEST_CANDIDATE"])
 device = "CTC"
 with tempfile.TemporaryDirectory() as tmp:
@@ -39,8 +39,14 @@ open("received", "wb").write(data)
     def run(*args):
         return sp.run(args, cwd=d, env=env, capture_output=True, check=True, timeout=15).stdout
 
-    run("ffmpeg", "-loglevel", "error", "-i", "/usr/share/sounds/alsa/Front_Left.wav",
-        "-ar", "16000", "-ac", "1", "speech.wav")
+    expected = b"Front left."
+    if sys.argv[1:] == ["--preview"]:
+        env["LULABYE_MODE"] = os.environ["LULABYE_MODE"]
+        (d/"speech.wav").write_bytes((root/".build/quality/audio/237-134500-0027.wav").read_bytes())
+        expected = b"Marie's face fell under his brooding gaze."
+    else:
+        run("ffmpeg", "-loglevel", "error", "-i", "/usr/share/sounds/alsa/Front_Left.wav",
+            "-ar", "16000", "-ac", "1", "speech.wav")
     config = ["sway", "--unsupported-gpu", "-c", d/"config"]
     with sp.Popen(config, env=env, cwd=d, stdout=sp.DEVNULL) as compositor:
         try:
@@ -53,7 +59,7 @@ open("received", "wb").write(data)
                     wait_for(d/"ready")
                     run(exe, "file", "speech.wav", "--device", device, "--type")
                     wait_for(d/"received")
-                    assert (d/"received").read_bytes() == b"Front left."
+                    assert (d/"received").read_bytes() == expected
                 finally:
                     terminal.terminate()
             if sys.argv[1:] == ["--timing"]:
@@ -72,7 +78,7 @@ open("received", "wb").write(data)
                     wait_for(d/"started")
                     run(exe,"stop")
                     assert p.wait(10) == 0
-                    assert run("wl-paste","-n") == b"Front left."
+                    assert run("wl-paste","-n") == expected
                 finally:
                     p.terminate()
         finally:

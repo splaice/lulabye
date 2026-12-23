@@ -1,0 +1,36 @@
+# English sentence cleanup. Use --raw to bypass all formatting.
+capitalize = true
+punctuate = true
+
+# Case-insensitive whole phrases. The longest matching phrase wins.
+[replacements]
+"n p u" = "NPU"
+"c p u" = "CPU"
+"g p u" = "GPU"
+"a p i" = "API"
+"npu" = "NPU"
+"cpu" = "CPU"
+"gpu" = "GPU"
+"api" = "API"
+"git hub" = "GitHub"
+"github" = "GitHub"
+"open ai" = "OpenAI"
+"open a i" = "OpenAI"
+"open a eye" = "OpenAI"
+"open ay eye" = "OpenAI"
+"openai" = "OpenAI"
+
+"wi fi" = "Wi-Fi"
+"wifi" = "Wi-Fi"
+"u s b c" = "USB-C"
+"usb c" = "USB-C"
+"sql" = "SQL"
+"s q l" = "SQL"
+"json" = "JSON"
+"https" = "HTTPS"
+"ai" = "AI"
+"a i" = "AI"
+"linux" = "Linux"
+"python" = "Python"
+"lula bye" = "LulaBye"
+"lulabye" = "LulaBye"

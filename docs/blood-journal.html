@@ -4,6 +4,28 @@ body{background:#151518;color:#eee9e4;font:17px/1.6 system-ui;margin:0 auto;max-
 </style>
 <header><small>LULABYE  /  BLOOD  /  ENGINEERING NOTES</small><h1>Inside the Blood transcription engines</h1><p>From individual kernels to complete speech recognition. Phases 23–27 included local DeepSeek trials through pi-wave. Phases 27.5 through 40 were implemented directly, without DS4 or pi-wave. Phase 40 compares the Small and Medium releases across 146 readers and checks a public subset against Superwhisper Cloud.</p></header>
 <!-- newest -->
+<article id="54"><small>50–54 &nbsp; / &nbsp; PUNCTUATED DICTATION</small>
+<h2>Fast and Accurate now produce punctuated text</h2>
+<p>Both modes found most of the punctuation in 20 shared recordings. Superwhisper Cloud still transcribed more words correctly. On the same 406 words, Cloud made eight errors, Accurate made 14 and Fast made 21.</p>
+<table><thead><tr><th>20 clips</th><th>Mark F1</th><th>Word errors</th><th>Median file</th></tr></thead><tbody>
+<tr><td>Fast</td><td>86.0%</td><td>21</td><td>175 ms</td></tr>
+<tr><td>Accurate</td><td>85.5%</td><td>14</td><td>375 ms</td></tr>
+<tr><td>Cloud, saved</td><td>79.7%</td><td>8</td><td>—</td></tr></tbody></table>
+<p>The public transcripts have no punctuation. We added 55 marks by hand to the existing words. We counted commas, periods, question marks and exclamation marks after aligning words. Fast matched 49 of its 59 marks, Accurate 50 of 62, and Cloud 47 of 63. This small development sample reflects editorial judgment. It cannot establish a general lead over Cloud. No additional audio went to Cloud.</p>
+<h2>What changed in phases 50–52</h2>
+<p>Voting now keeps the models’ spelling, capitalization and punctuation separate from word selection. Restoring them preserved the normalized vote on all 876 public clips. The formatter adds sentence endings, recognizes common questions, adds introductory commas and handles “new paragraph.” It also formats English dates, amounts, percentages, abbreviations and technical terms.</p>
+<p>For example, “yes i can. can you hear me” becomes “Yes, I can. Can you hear me?” Clipboard delivery keeps paragraph breaks. Direct typing replaces them with spaces to avoid sending Enter.</p>
+<h2>Phase 53 · How formatting affects the score</h2>
+<table><thead><tr><th>17,889 words</th><th>Raw WER</th><th>Formatted WER</th></tr></thead><tbody>
+<tr><td>Fast</td><td>632 · 3.53%</td><td>650 · 3.63%</td></tr>
+<tr><td>Accurate</td><td>582 · 3.25%</td><td>600 · 3.35%</td></tr>
+<tr><td>Experimental ELECTRA vote</td><td>566 · 3.16%</td><td>584 · 3.26%</td></tr>
+</tbody></table>
+<p>Word scoring ignores punctuation and case. It still counts “three hundred dollars” becoming “$300” and “Mister” becoming “Mr.” as changes.</p>
+<h2>Phase 54 · The local preview</h2>
+<p>Fast uses FastConformer. Accurate combines it with Parakeet and contextual Medium. Using contextual Medium keeps the experimental OpenVINO rescoring helper out of the package at a cost of 16 word errors across 876 clips. Python coordinates sequential Blood workers on the Intel NPU.</p>
+<p>The extracted Arch package matched all 20 expected outputs in both modes. Both passed two-minute audio, silence rejection, typing and clipboard checks using public fixtures and a private Wayland session. Peak child memory was 142.1 MB. The installed release and shortcuts stayed unchanged.</p>
+<p>File timings include startup. Fast missed the 120 ms goal by 55 ms and Accurate missed 350 ms by 25 ms. Next, measure release-to-text latency during actual dictation and test fresh, independently punctuated conversational speech.</p></article>
 <article id="49"><small>49 &nbsp; / &nbsp; ACOUSTIC MODELS</small><h2>FastConformer led the individual models. Voting cut errors further.</h2>
 <p>On 876 public recordings from 146 readers, installed Medium made 747 errors in 17,889 words. FastConformer made 632. Combining Medium, FastConformer and Parakeet brought the total down to 566, a 24.2% reduction from the installed version. The cost was about four times the median file processing time on the shared sample.</p>
 <table><thead><tr><th>System</th><th>Errors</th><th>WER</th><th>Median file</th></tr></thead><tbody>

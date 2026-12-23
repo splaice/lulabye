@@ -1,0 +1,159 @@
+#!/usr/bin/python3 -ISB
+"""Local side-by-side preview. Only the Blood workers touch audio or the NPU."""
+
+import argparse
+import os
+import resource
+import struct
+import subprocess as sp
+import sys
+from pathlib import Path
+
+root = Path(__file__).resolve().parent
+sys.path.insert(0, str(root))
+
+
+def config():
+    import tomllib
+
+    settings = tomllib.loads((root / "vocabulary.toml").read_text())
+    home = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
+    override = os.getenv("LULABYE_CONFIG")
+    path = Path(override) if override else home / "lulabye/vocabulary.toml"
+    if override or path.exists():
+        with path.open("rb") as f:
+            buf = f.read(1048577)
+        if len(buf) > 1048576:
+            raise ValueError
+        custom = tomllib.loads(buf.decode())
+        settings["replacements"].update(custom.pop("replacements", {}))
+        settings.update(custom)
+    return settings
+
+
+def process(args, path, fds=()):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("LULABYE_")}
+    env["LULABYE_CHECK_BUDGET"] = "1"
+
+    def worker(name):
+        if name == "medium":
+            env.update(LULABYE_DECODE="context", LULABYE_CONTEXT=str(root / "context"))
+        # Load formatting code and user settings during the first graph load.
+        with sp.Popen(
+            [root / name / "worker", "file", path, "--raw"],
+            env=env,
+            pass_fds=fds,
+            stdout=sp.PIPE,
+            stderr=sp.DEVNULL,
+        ) as p:
+            try:
+                if name == "fastconformer":
+                    from prose import render, restore
+
+                    settings = None if args.raw else config()
+                out, _ = p.communicate(timeout=40)
+            except BaseException:
+                p.kill()
+                raise
+            text = out.decode().removesuffix("\n")
+            if p.returncode or not text or not text.isprintable():
+                raise ValueError
+            if name == "fastconformer":
+                return text, restore, render, settings
+            return text
+
+    fast, restore, render, settings = worker("fastconformer")
+    if args.mode == "fast":
+        text = fast if args.raw else render(restore(fast), settings)
+    elif args.mode == "accurate":
+        seq = restore(fast, worker("parakeet"), worker("medium"))
+        text = render(seq, settings, args.raw)
+    else:
+        raise ValueError
+    if not text or not text.replace("\n\n", " ").isprintable():
+        raise ValueError
+    if args.type:
+        # Sending an Enter key could submit a terminal command.
+        sp.run(
+            ["wtype", "-"],
+            input=text.replace("\n\n", " ").encode(),
+            check=True,
+            timeout=30,
+        )
+    elif args.command == "file":
+        print(text)
+    else:
+        sp.run(["wl-copy"], input=text.encode(), check=True, timeout=10)
+
+
+def capture(args):
+    with os.fdopen(os.memfd_create("lulabye"), "wb") as audio:
+        fd = audio.fileno()
+        os.lseek(fd, 44, 0)
+        with sp.Popen(
+            [root / "record", args.command], stdin=sp.PIPE, stderr=sp.PIPE, stdout=audio
+        ) as p:
+            try:
+                ready = p.stderr.read(1)
+                if not ready and p.wait() == 2:
+                    return
+                size = os.fstat(fd).st_size - 44
+                if ready != b"R" or not 16000 <= size <= 7680000 or size % 4:
+                    raise ValueError
+                header = struct.pack(
+                    "<4sI4s4sIHHIIHH4sI",
+                    b"RIFF",
+                    36 + size,
+                    b"WAVE",
+                    b"fmt ",
+                    16,
+                    3,
+                    1,
+                    16000,
+                    64000,
+                    4,
+                    32,
+                    b"data",
+                    size,
+                )
+                if os.pwrite(fd, header, 0) != 44:
+                    raise ValueError
+                process(args, f"/proc/self/fd/{fd}", (fd,))
+            finally:
+                p.stdin.close()
+            if p.wait() != 0:
+                raise ValueError
+
+
+def main():
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument("command", choices=["file", "start", "stop", "hold", "toggle"])
+    parser.add_argument("audio", nargs="?")
+    parser.add_argument(
+        "--mode",
+        choices=["fast", "accurate"],
+        default=os.getenv("LULABYE_MODE", "fast"),
+    )
+    parser.add_argument("--raw", action="store_true")
+    parser.add_argument("--type", action="store_true")
+    parser.add_argument("--device", choices=["CTC"])
+    args = parser.parse_args()
+    if (args.command == "file") != (args.audio is not None) or args.mode not in (
+        "fast",
+        "accurate",
+    ):
+        parser.error("Use file AUDIO or a recording command with a valid mode")
+    if args.command == "file":
+        process(args, args.audio)
+    else:
+        capture(args)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, sp.SubprocessError, ValueError, TypeError, RecursionError):
+        sys.exit(
+            "lulabye-preview failed. Check the NPU, audio, vocabulary and desktop tools."
+        )
