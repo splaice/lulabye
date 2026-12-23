@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+src="$work/worker"
+mkdir -p "$src/ctc" dist
+sha256sum -c packaging/arch/model.sha256
+install -m755 lulabye-desktop "$src/lulabye"
+cp lulabye-dust 71-lulabye-npu.rules "$src/"
+cp packaging/arch/{NOTICE,vocabulary.toml,omarchy-install-dictation-lulabye} "$src/"
+cp .build/npu-ir/ctc/{tokens.txt,NPU.blob} "$src/ctc/"
+(cd "$src" && sha256sum ctc/{NPU.blob,tokens.txt} >model.sha256 && ./lulabye doctor)
+cp .build/blood-sdk/LICENSE "$src/BLOOD-LICENSE"
+cp .build/blood-sdk/THIRD-PARTY-NOTICES.md "$src/"
+export PKGDEST="$PWD/dist"
+tar -cf "$work/worker.tar" -C "$work" worker
+hash=$(sha256sum "$work/worker.tar")
+sed "s/@snapshot@/${hash%% *}/" packaging/arch/PKGBUILD.blood >"$work/PKGBUILD"
+cd "$work"
+makepkg -f --noconfirm
+archive=$(basename "$(makepkg --packagelist)")
+cd "$PKGDEST"
+sha256sum "$archive" > BLOOD-SHA256SUMS

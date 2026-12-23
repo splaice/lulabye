@@ -1,0 +1,1 @@
+SUBSYSTEM=="accel", KERNEL=="accel[0-9]*", DRIVERS=="intel_vpu", TAG+="uaccess"

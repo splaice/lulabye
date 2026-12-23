@@ -1,0 +1,18 @@
+namespace lulabye
+
+test "Slaney triangles at 16 kHz" {
+    let edges: [f32; 82] = [0.0; 82]
+    let offsets: [u64; 81] = [9; 81]
+    let bins: [u32; 512] = [999; 512]
+    let weights: [f32; 512] = [-1.0; 512]
+    assert filterbank(mut edges, mut offsets, mut bins, mut weights) == 1
+    assert edges[0] == 0.0
+    assert edges[1] > 37.239 && edges[1] < 37.240
+    assert edges[81] == 8000.0
+    assert offsets[0] == 0 && offsets[1] == 2 && offsets[80] == 500
+    assert bins[0] == 1 && bins[1] == 2 && bins[499] == 255
+    assert weights[0] > 0.839 && weights[0] < 0.840
+    assert bins[500] == 999 && weights[500] == -1.0
+    let small: [f32; 1] = [0.0]
+    assert filterbank(mut edges, mut offsets, mut bins, mut small) == 0
+}

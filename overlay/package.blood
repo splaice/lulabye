@@ -1,0 +1,4 @@
+Package {
+    name: "overlay"
+    ffi: Ffi { symbols: ["lb_paint"] }
+}

@@ -1,0 +1,97 @@
+namespace lulabye
+
+// Linux x86-64 OpenVINO 2026 C ABI. A handle occupies one machine word.
+// Out parameters are private one-word slots. Never retain a tensor data
+// pointer after releasing its owning tensor or starting another inference.
+extern service Inference {
+    fn core(@ptr mut out: [u64]) -> i32 = "ov_core_create"
+    fn release(core: u64) = "ov_core_free"
+    fn load(core: u64, ptr: u64, size: u64, device: std.ffi.CStr, @ptr mut model: [u64]) -> i32 = "ov_core_import_model"
+    fn free_model(model: u64) = "ov_compiled_model_free"
+    fn inputs(model: u64, @ptr mut n: [u64]) -> i32 = "ov_compiled_model_inputs_size"
+    fn request(model: u64, @ptr mut req: [u64]) -> i32 = "ov_compiled_model_create_infer_request"
+    fn close(request: u64) = "ov_infer_request_free"
+    fn infer(request: u64) -> i32 = "ov_infer_request_infer"
+    fn input(req: u64, i: u64, @ptr mut out: [u64]) -> i32 = "ov_infer_request_get_input_tensor_by_index"
+    fn output(req: u64, i: u64, @ptr mut out: [u64]) -> i32 = "ov_infer_request_get_output_tensor_by_index"
+    fn shape(t: u64, @ptr mut s: [u64]) -> i32 = "ov_tensor_get_shape"
+    fn free_shape(@ptr mut s: [u64]) -> i32 = "ov_shape_free"
+    fn dtype(t: u64, @ptr mut kind: [i32]) -> i32 = "ov_tensor_get_element_type"
+    fn data(t: u64, @ptr mut ptr: [u64]) -> i32 = "ov_tensor_data"
+    fn free_tensor(t: u64) = "ov_tensor_free"
+    fn read_dims(@ptr mut dst: [u64], src: u64, bytes: u64) -> u64 = "memcpy"
+    fn write_data(dst: u64, @ptr src: [f32], bytes: u64) -> u64 = "memcpy"
+    fn write_count(dst: u64, @ptr src: [u64], bytes: u64) -> u64 = "memcpy"
+    fn read_data(@ptr mut dst: [f32], src: u64, bytes: u64) -> u64 = "memcpy"
+}
+
+fn load_request(blob: u64, size: u64) -> u64 needs { Inference } {
+    let core: [u64;1] = [0]
+    if Inference.core(mut core) != 0 { return 0 }
+    defer { Inference.release(core[0]) }
+    let model: [u64;1] = [0]
+    if Inference.load(core[0], blob, size, c"NPU", mut model) != 0 { return 0 }
+    defer { Inference.free_model(model[0]) }
+    let n: [u64;1] = [0]
+    let request: [u64;1] = [0]
+    if Inference.inputs(model[0],mut n) != 0 || n[0] != 2 ||
+        Inference.request(model[0],mut request) != 0 { return 0 }
+    request[0]
+}
+
+fn tensor_kind(t: u64) -> u64 needs { Inference } {
+    let kind: [i32;1] = [0]
+    let shape: [u64;2] = [0;2]
+    if Inference.dtype(t,mut kind) != 0 || Inference.shape(t,mut shape) != 0 { return 0 }
+    defer { Inference.free_shape(mut shape) }
+    let dims: [u64;3] = [0;3]
+    if shape[1] == 0 || (shape[0] != 1 && shape[0] != 3) { return 0 }
+    Inference.read_dims(mut dims,shape[1],8*shape[0])
+    if dims[0] != 1 { return 0 }
+    if shape[0] == 1 {
+        if kind[0] == 9 { return 4 }
+        if kind[0] == 10 { return 8 }
+    } else if kind[0] == 4 {
+        if dims[1] == 80 && dims[2] == 800 { return 1 }
+        if dims[1] == 200 && dims[2] == 1025 { return 2 }
+    }
+    0
+}
+
+fn feed(req: u64, data: [f32], count: u64) -> bool needs { Inference } {
+    if count < 2 || count > 800 || data.len() != 64000 { return false }
+    let seen: u64 = 0
+    for i in 0..2 {
+        let t: [u64;1] = [0]
+        if Inference.input(req,i,mut t) != 0 { return false }
+        defer { Inference.free_tensor(t[0]) }
+        let kind = tensor_kind(t[0])
+        let ptr: [u64;1] = [0]
+        if Inference.data(t[0],mut ptr) != 0 || ptr[0] == 0 { return false }
+        if kind == 1 {
+            Inference.write_data(ptr[0],data,256000)
+            seen = seen | 1
+        } else if kind == 4 || kind == 8 {
+            Inference.write_count(ptr[0],[count],kind)
+            seen = seen | 2
+        }
+    }
+    seen == 3
+}
+
+fn fetch(req: u64, frames: u64, mut scores: [f32]) -> bool needs { Inference } {
+    let t: [u64;1] = [0]
+    if frames < 2 || frames > 800 || scores.len() != 205000 || Inference.output(req,0,mut t) != 0 { return false }
+    defer { Inference.free_tensor(t[0]) }
+    let ptr: [u64;1] = [0]
+    if tensor_kind(t[0]) != 2 || Inference.data(t[0],mut ptr) != 0 || ptr[0] == 0 { return false }
+    // Only valid CTC rows are consumed. Ignore padding from earlier requests.
+    Inference.read_data(mut scores,ptr[0],((frames+3)/4)*1025*4)
+    true
+}
+
+fn cache_mapping() -> i32 { 2 }
+
+fn ready(r: u64) -> bool { r != 0 }
+fn close_request(r: u64) needs { Inference } { Inference.close(r) }
+fn infer(r: u64) -> i32 needs { Inference } { Inference.infer(r) }

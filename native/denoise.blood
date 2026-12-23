@@ -1,0 +1,38 @@
+namespace lulabye
+
+// Conservative spectral floor in log-mel space. Estimate a low quantile
+// without sorting or consulting padded frames. Keep strong bins intact.
+fn suppress(mut data: [f32], stride: u64, count: u64) -> bool {
+    if count < 2 || count > stride || data.len()%stride != 0 { return false }
+    if count < 50 { return true }
+    for band in 0..(data.len()/stride) {
+        let base = band*stride
+        let hist: [u64;128] = [0;128]
+        for t in 0..count {
+            let x = data[base+t]
+            let index = if x <= -17.0 { 0u64 } else if x >= 14.75 { 127u64 } else { ((x+17.0)*4.0).to_u64() }
+            hist[index] = hist[index]+1
+        }
+        let k: u64 = 0
+        let seen = hist[0]
+        while seen*5 < count && k < 127 {
+            k = k+1
+            seen = seen+hist[k]
+        }
+        let level = k.to_f32()*0.25-17.0+0.625
+        // A band already at the frontend's digital floor needs no correction.
+        if level > -15.5 {
+            let last = data[base]
+            for t in 0..count {
+                let x = data[base+t]
+                let next = if t+1 < count { data[base+t+1] } else { x }
+                let smooth = (last+2.0*x+next)*0.25
+                let diff = smooth-level
+                let gain = if diff < 0.0 { 0.0 } else if diff > 2.0 { 1.0 } else { diff*0.5 }
+                data[base+t] = level-1.0 + gain*(x-level+1.0)
+                last = x
+            }
+        }
+    }
+    true
+}

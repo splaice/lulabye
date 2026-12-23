@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+(cd dist && sha256sum -c BLOOD-9-SHA256SUMS BLOOD-SHA256SUMS)
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+for rel in 9 10; do
+  mkdir "$dir/$rel"
+  bsdtar -xf "dist/lulabye-0.1.0-$rel-x86_64.pkg.tar.zst" -C "$dir/$rel"
+done
+export LULABYE_TEST_REFERENCE="$dir/9/usr/bin/lulabye"
+export LULABYE_TEST_CANDIDATE="$dir/10/usr/bin/lulabye"
+LULABYE_COMPARE_MODELS=1 python3 native/wayland.py --timing

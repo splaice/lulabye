@@ -1,0 +1,42 @@
+namespace lulabye
+
+test "unknown removed and repeated multibyte pieces preserved" {
+    let out: [u8; 7] = [99; 7]
+    let pieces: [u8; 10] = [195,169, 60,117,110,107,62, 226,150,129]
+    assert assemble([2,0,1,0], pieces, [0,2,7,10], mut out) == 5
+    assert out[0] == 32
+    assert out[1] == 195
+    assert out[2] == 169
+    assert out[3] == 195
+    assert out[4] == 169
+    assert assemble([1], pieces, [0,2,7,10], mut out) == 0
+}
+
+test "split word markers and emoji" {
+    let out: [u8; 10] = [0; 10]
+    assert assemble([0,1,2,0,1], [226,150,129,240,159,152,128], [0,1,3,7], mut out) == 6
+    assert out[0] == 32
+    assert out[1] == 240
+    assert out[4] == 128
+    assert out[5] == 32
+    assert assemble([0,1], [195,169], [0,1,2], mut out) == 2
+}
+
+test "capacity and table errors fail without trapping" {
+    let out: [u8; 3] = [0; 3]
+    assert assemble([0,0], [65,66], [0,2], mut out) == std.u64.MAX
+    assert assemble([1], [65], [0,1], mut out) == std.u64.MAX
+    assert assemble([0], [65], [0,2,1], mut out) == std.u64.MAX
+    assert assemble([0], [65], [1,1], mut out) == std.u64.MAX
+    assert assemble([0], [65], [0,0], mut out) == std.u64.MAX
+    assert assemble([0], [65], [0], mut out) == std.u64.MAX
+    assert assemble([0], [65], [0,0,1], mut out) == 0
+}
+
+test "reject invalid UTF-8" {
+    let out: [u8; 4] = [0; 4]
+    assert assemble([0], [192,128], [0,2], mut out) == std.u64.MAX
+    assert assemble([0], [237,160,128], [0,3], mut out) == std.u64.MAX
+    assert assemble([0], [226,150], [0,2], mut out) == std.u64.MAX
+    assert assemble([0], [244,144,128,128], [0,4], mut out) == std.u64.MAX
+}

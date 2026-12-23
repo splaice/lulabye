@@ -1,0 +1,108 @@
+namespace lulabye
+
+// Shift already normalized frames by one hop, preserving length and padding.
+// This changes the alignment to the NPU's four-frame subsampling grid.
+fn delayed(mut data: [f32], count: u64) -> bool {
+    if count < 2 || count > 800 || data.len() != 64000 { return false }
+    for band in 0..80 {
+        let base = band*800
+        let i = count-1
+        while i > 0 {
+            data[base+i] = data[base+i-1]
+            i = i-1
+        }
+    }
+    true
+}
+
+// Align decoded pieces rather than averaging log scores. A one-hop shift
+// can move an entire CTC emission to an adjacent blank frame.
+// Alternating spans hold insertions before each original piece and its
+// replacement (possibly empty). The final span holds trailing insertions.
+fn align_pieces(refs: [u32], alt: [u32], mut boundaries: [u64]) -> bool {
+    let n = refs.len()
+    let m = alt.len()
+    if n > 200 || m > 200 || boundaries.len() < 2*n+2 { return false }
+    let cost: [u32;40401] = [0;40401]
+    let stride = m+1
+    for j in 0..stride { cost[j] = j.to_u32() }
+    for i in 1..(n+1) {
+        cost[i*stride] = i.to_u32()
+        for j in 1..stride {
+            let at = i*stride+j
+            let d = cost[at-stride-1]
+            if refs[i-1] != alt[j-1] { d = d+1 }
+            if cost[at-1]+1 < d { d = cost[at-1]+1 }
+            if cost[at-stride]+1 < d { d = cost[at-stride]+1 }
+            cost[at] = d
+        }
+    }
+    let i = n
+    let j = m
+    boundaries[2*n+1] = m
+    while i > 0 {
+        let at = i*stride+j
+        let penalty: u32 = if j > 0 && refs[i-1] == alt[j-1] { 0 } else { 1 }
+        if j > 0 && cost[at] == cost[at-stride-1]+penalty {
+            boundaries[2*i] = j
+            j = j-1
+        } else if cost[at] == cost[at-stride]+1 {
+            boundaries[2*i] = j
+        } else {
+            j = j-1
+            continue
+        }
+        boundaries[2*i-1] = j
+        i = i-1
+    }
+    boundaries[0] = 0
+    true
+}
+
+fn vote(mut primary: [u32], n: u64, a: [u32], b: [u32]) -> u64 {
+    if n == 0 || n > primary.len() || n > 200 || a.len() == 0 || b.len() == 0 { return n }
+    let left: [u64;402] = [0;402]
+    let right: [u64;402] = [0;402]
+    if !align_pieces(primary[0..n],a,mut left) || !align_pieces(primary[0..n],b,mut right) { return n }
+    let out: [u32;200] = [0;200]
+    let used: u64 = 0
+    for s in 0..(2*n+1) {
+        let len = left[s+1]-left[s]
+        let same = len == right[s+1]-right[s]
+        if same {
+            for j in 0..len {
+                if a[left[s]+j] != b[right[s]+j] { same = false }
+            }
+        }
+        if same {
+            if used+len > 200 { return n }
+            for j in 0..len { out[used+j] = a[left[s]+j] }
+            used = used+len
+        } else if s%2 == 1 {
+            if used == 200 { return n }
+            out[used] = primary[s/2]
+            used = used+1
+        }
+    }
+    if used == 0 || used > primary.len() { return n }
+    for j in 0..used { primary[j] = out[j] }
+    used
+}
+
+fn consensus(request: [u64], mut data: [f32], count: u64, mut scores: [f32], mut ids: [u32], n: u64) -> u64 needs { Inference } {
+    if n == 0 { return 0 }
+    let a: [u32;200] = [0;200]
+    let b: [u32;200] = [0;200]
+    if !delayed(mut data,count) || !feed(request,data,count) || infer(request) != 0 ||
+       !fetch(request,count,mut scores) { return std.u64.MAX }
+    let na = decode_rows(scores,count,mut a)
+    let same = na == n
+    if same {
+        for i in 0..n { if a[i] != ids[i] { same = false } }
+    }
+    if same || na == 0 { return n }
+    if !delayed(mut data,count) || !feed(request,data,count) || infer(request) != 0 ||
+       !fetch(request,count,mut scores) { return std.u64.MAX }
+    let nb = decode_rows(scores,count,mut b)
+    vote(mut ids,n,a[0..na],b[0..nb])
+}

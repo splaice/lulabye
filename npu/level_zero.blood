@@ -1,0 +1,105 @@
+namespace lulabye
+
+// Linux x86-64, Level Zero graph extension 1.13+. Layouts checked by abi.c.
+// The first seven words of the request are context, device, graph, storage,
+// queue, list and destroy function. Never submit asynchronously.
+extern service Inference {
+    fn drivers(@ptr mut count: [u32], @ptr mut out: [u64], @ptr desc: [u64]) -> i32 = "zeInitDrivers"
+    fn devices(driver: u64, @ptr mut count: [u32], @ptr mut out: [u64]) -> i32 = "zeDeviceGet"
+    fn extensions(driver: u64, @ptr mut count: [u32], @ptr mut out: [u32]) -> i32 = "zeDriverGetExtensionProperties"
+    fn table(driver: u64, name: std.ffi.CStr, @ptr mut out: [u64]) -> i32 = "zeDriverGetExtensionFunctionAddress"
+    fn context(driver: u64, @ptr desc: [u64], @ptr mut out: [u64]) -> i32 = "zeContextCreate"
+    fn groups(device: u64, @ptr mut count: [u32], @ptr mut out: [u64]) -> i32 = "zeDeviceGetCommandQueueGroupProperties"
+    fn allocate(ctx: u64, @ptr desc: [u64], bytes: u64, align: u64, @ptr mut out: [u64]) -> i32 = "zeMemAllocHost"
+    fn queue(ctx: u64, device: u64, @ptr desc: [u64], @ptr mut out: [u64]) -> i32 = "zeCommandQueueCreate"
+    fn list(ctx: u64, device: u64, @ptr desc: [u64], @ptr mut out: [u64]) -> i32 = "zeCommandListCreate"
+    fn seal(list: u64) -> i32 = "zeCommandListClose"
+    fn execute(queue: u64, n: u32, @ptr lists: [u64], fence: u64) -> i32 = "zeCommandQueueExecuteCommandLists"
+    fn drop_list(list: u64) -> i32 = "zeCommandListDestroy"
+    fn drop_queue(queue: u64) -> i32 = "zeCommandQueueDestroy"
+    fn free(ctx: u64, data: u64) -> i32 = "zeMemFree"
+    fn drop_context(ctx: u64) -> i32 = "zeContextDestroy"
+    @indirect fn create(fp: u64, ctx: u64, device: u64, @ptr desc: [u64], @ptr mut graph: [u64]) -> i32
+    @indirect fn properties(fp: u64, graph: u64, @ptr mut out: [u64]) -> i32
+    @indirect fn argument(fp: u64, graph: u64, index: u32, @ptr mut out: [u32]) -> i32
+    @indirect fn bind(fp: u64, graph: u64, index: u32, data: u64) -> i32
+    @indirect fn graph_op(fp: u64, graph: u64) -> i32
+    @indirect fn append(fp: u64, list: u64, graph: u64, profile: u64, event: u64, wait: u32, events: u64) -> i32
+    fn words(@ptr mut dst: [u64], src: u64, bytes: u64) -> u64 = "memcpy"
+    fn read_bytes(@ptr mut dst: [u8], src: u64, bytes: u64) -> u64 = "memcpy"
+    fn write_data(dst: u64, @ptr src: [f32], bytes: u64) -> u64 = "memcpy"
+    fn write_count(dst: u64, @ptr src: [u64], bytes: u64) -> u64 = "memcpy"
+    fn read_data(@ptr mut dst: [f32], src: u64, bytes: u64) -> u64 = "memcpy"
+}
+
+fn close_request(r: [u64]) needs { Inference } {
+    if r[5] != 0 { let _ = Inference.drop_list(r[5]) }
+    if r[4] != 0 { let _ = Inference.drop_queue(r[4]) }
+    if r[2] != 0 { let _ = Inference.graph_op(r[6],r[2]) }
+    if r[3] != 0 { let _ = Inference.free(r[0],r[3]) }
+    if r[0] != 0 { let _ = Inference.drop_context(r[0]) }
+}
+
+fn ready(r: [u64]) -> bool { r[5] != 0 }
+fn infer(r: [u64]) -> i32 needs { Inference } {
+    Inference.execute(r[4],1,r[5..6],0)
+}
+
+fn graph_api(driver: u64, mut api: [u64]) -> bool needs { Inference } {
+    let ext: [u32;8320] = [0;8320]
+    let n: [u32;1] = [128]
+    if Inference.extensions(driver,mut n,mut ext) != 0 || n[0] > 128 { return false }
+    let name = "ZE_extension_graph"
+    let supported = for i in 0..n[0].to_u64() {
+        let version = ext[i*65+64]
+        if version < 65549 || version >= 131072 { continue }
+        let matches = for j in 0..(name.len()+1) {
+            let byte = (ext[i*65+j/4] >> ((j%4)*8).to_u32()) & 255
+            let expected = if j == name.len() { 0u32 } else { name.byte(j).to_u32() }
+            if byte != expected { break false }
+        } else { true }
+        if matches { break true }
+    } else { false }
+    let address: [u64;1] = [0]
+    if !supported || Inference.table(driver,c"ZE_extension_graph",mut address) != 0 || address[0] == 0 { return false }
+    Inference.words(mut api,address[0],23*8)
+    api[1]!=0 && api[3]!=0 && api[4]!=0 && api[6]!=0 && api[16]!=0 && api[21]!=0 && api[22]!=0
+}
+
+fn valid_argument(a: [u32], i: u64) -> bool {
+    if a[68] != (if i == 2 { 1u32 } else { 0u32 }) || a[69]!=1 || a[72]!=1 || a[73]!=1 { return false }
+    if i == 1 { return a[70]==1 && a[71]==1 && a[76]==17 && a[77]==96 }
+    a[76]==1 && a[77]==128 && ((i==0 && a[70]==80 && a[71]==800) || (i==2 && a[70]==200 && a[71]==1025))
+}
+
+fn open_graph(blob: u64, length: u64, mut r: [u64]) -> bool needs { Inference } {
+    let n: [u32;1] = [1]
+    let d: [u64;1] = [0]
+    if Inference.drivers(mut n,mut d,[131105,0,2])!=0 || n[0]!=1 { return false }
+    if Inference.devices(d[0],mut n,mut r[1..2])!=0 || n[0]!=1 { return false }
+    let api: [u64;23] = [0;23]
+    if !graph_api(d[0],mut api) || Inference.context(d[0],[13,0,0],mut r[0..1])!=0 { return false }
+    r[6] = api[1]
+    let ctx = r[0]
+    let device = r[1]
+    // Graph descriptor v2, native ELF, persistent input mapping.
+    if Inference.create(api[16],ctx,device,[14,0,1,length,blob,0,4],mut r[2..3])!=0 { return false }
+    let graph = r[2]
+    let props: [u64;3] = [16,0,0]
+    if Inference.properties(api[21],graph,mut props)!=0 || props[2] != (2u64<<32)+3 { return false }
+    if Inference.graph_op(api[22],graph)!=0 { return false }
+    let offsets: [u64;3] = [0,256000,256064]
+    if Inference.allocate(ctx,[22,0,0],1076064,64,mut r[3..4])!=0 || r[3]==0 { return false }
+    for i in 0..3 {
+        let arg: [u32;78] = [0;78]
+        arg[0] = 4
+        if Inference.argument(api[3],graph,i.to_u32(),mut arg)!=0 || !valid_argument(arg,i) { return false }
+        if Inference.bind(api[4],graph,i.to_u32(),r[3]+offsets[i])!=0 { return false }
+    }
+    let group: [u64;5] = [6,0,0,0,0]
+    if Inference.groups(device,mut n,mut group)!=0 || n[0]!=1 || (group[2]&1)==0 { return false }
+    // Queue group zero, synchronous mode at byte 28.
+    if Inference.queue(ctx,device,[14,0,0,1u64<<32,0],mut r[4..5])!=0 ||
+        Inference.list(ctx,device,[15,0,0],mut r[5..6])!=0 { return false }
+    Inference.append(api[6],r[5],graph,0,0,0,0)==0 && Inference.seal(r[5])==0
+}

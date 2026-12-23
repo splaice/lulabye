@@ -1,0 +1,61 @@
+namespace operators
+
+@export("lb_linear")
+pub fn ffi_linear(x: [f32], w: [f32], k: u64, n: u64, mut out: [f32]) -> u64 {
+    linear(x, w, k, n, mut out)
+}
+
+@export("lb_pack")
+pub fn ffi_pack(w: [f32], k: u64, n: u64, mut packed: [f32]) -> u64 {
+    pack(w, k, n, mut packed)
+}
+
+@export("lb_mvn")
+pub fn ffi_mvn(x: [f32], mut out: [f32]) -> u64 {
+    mvn(x, mut out)
+}
+
+@export("lb_softmax")
+pub fn ffi_softmax(mut x: [f32]) -> u64 {
+    softmax(mut x)
+}
+
+@export("lb_activate")
+pub fn ffi_activate(mut x: [f32]) -> u64 {
+    activate(mut x)
+}
+
+@export("lb_residual")
+pub fn ffi_residual(mut x: [f32], y: [f32], scale: f32) -> u64 {
+    residual(mut x, y, scale)
+}
+
+@export("lb_depthwise")
+pub fn ffi_depthwise(x: [f32], w: [f32], bias: [f32], mut out: [f32]) -> u64 {
+    depthwise(x, w, bias, mut out)
+}
+
+@export("lb_block")
+pub fn ffi_block(mut x: [f32], p: [f32], positions: [f32], valid: u64) -> u64 {
+    block(mut x,p,positions,valid)
+}
+
+@export("lb_engine")
+pub fn ffi_engine(x: [f32], frames: u64, weights: [f32], mut scratch: [f32], mut scores: [f32]) -> u64 {
+    // The Phase 27 ABI accepted a full 400 x 40 x 176 workspace.
+    if scratch.len()==2816000 { return infer_cpu(x,frames,weights,mut scratch[0..704000],mut scores) }
+    infer_cpu(x,frames,weights,mut scratch,mut scores)
+}
+
+// Profiling ABI. All inputs follow the fixed-size, single-chunk model layout.
+@export("lb_stage")
+pub fn ffi_stage(id: u64, data: [f32], weights: [f32], mut scratch: [f32], mut x: [f32]) -> u64 {
+    if data.len()!=64000 || weights.len()!=13218801 || scratch.len()!=704000 || x.len()!=35200 { return 0 }
+    let p = weights[70400..824560]
+    let ok = if id==0 { subsample(data,weights[12136960..13037376],200,mut scratch,mut x) }
+        else if id==1 { feedforward(mut x,p[0..249040]) }
+        else if id==2 { attend(mut x,p,weights[0..70400],200) }
+        else if id==3 { convolution(mut x,p,200) }
+        else { false }
+    if ok { 1 } else { 0 }
+}

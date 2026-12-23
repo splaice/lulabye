@@ -1,0 +1,72 @@
+namespace operators
+
+// Each lane scores a different key, so the 44 terms of each dot product
+// are accumulated in their original order. The last vector can read up to
+// seven padded columns, which are excluded from the softmax.
+pub fn attention(q: [f32], k: [f32], v: [f32], pos: [f32], u: [f32], b: [f32], valid: u64, mut out: [f32]) -> u64 {
+    if q.len() != 35200 || k.len() != 35200 || v.len() != 35200 ||
+        pos.len() != 70224 || u.len() != 176 || b.len() != 176 ||
+        out.len() != 35200 || valid < 1 || valid > 200 { return 0 }
+    for i in valid*176..35200 { out[i] = 0.0 }
+    let keys: [f32;8800] = [0.0;8800]
+    let relative: [f32;17600] = [0.0;17600]
+    let scores: [f32;200] = [0.0;200]
+    for h in 0..4 {
+        let base = h*44
+        for j in 0..valid {
+            for c in 0..44 { keys[c*200+j] = k[j*176+base+c] }
+        }
+        for j in (200-valid)..(199+valid) {
+            for c in 0..44 { relative[c*400+j] = pos[j*176+base+c] }
+        }
+        for i in 0..valid {
+            let row = i*176+base
+            let query = q[row..row+44]
+            for group in 0..((valid+7)/8) {
+                let j = group*8
+                let a = std.simd.f32x8.splat(0.0)
+                let d = std.simd.f32x8.splat(0.0)
+                for c in 0..44 {
+                    let qa = std.simd.f32x8.splat(query[c]+u[base+c])
+                    let qb = std.simd.f32x8.splat(query[c]+b[base+c])
+                    let key = std.simd.f32x8.load_slice(keys,c*200+j)
+                    let rel = std.simd.f32x8.load_slice(relative,c*400+199-i+j)
+                    a = std.simd.f32x8.add(a,std.simd.f32x8.mul(qa,key))
+                    d = std.simd.f32x8.add(d,std.simd.f32x8.mul(qb,rel))
+                }
+                let scaled = std.simd.f32x8.div(std.simd.f32x8.add(a,d),std.simd.f32x8.splat(6.6332498))
+                std.simd.f32x8.store_slice(scaled,mut scores,j)
+            }
+            if softmax(mut scores[0..valid]) == 0 { return 0 }
+            weighted_values(scores,v,base,valid,mut out[row..row+44])
+        }
+    }
+    1
+}
+
+@inline(always)
+priv fn weighted_values(scores: [f32], v: [f32], base: u64, valid: u64, mut y: [f32]) {
+    let a0 = std.simd.f32x8.splat(0.0)
+    let a1 = std.simd.f32x8.splat(0.0)
+    let a2 = std.simd.f32x8.splat(0.0)
+    let a3 = std.simd.f32x8.splat(0.0)
+    let a4 = std.simd.f32x8.splat(0.0)
+    let tail = std.simd.f32x4.splat(0.0)
+    for j in 0..valid {
+        let start = j*176+base
+        let row = v[start..start+44]
+        let s = std.simd.f32x8.splat(scores[j])
+        a0 = std.simd.f32x8.add(a0,std.simd.f32x8.mul(s,std.simd.f32x8.load_slice(row,0)))
+        a1 = std.simd.f32x8.add(a1,std.simd.f32x8.mul(s,std.simd.f32x8.load_slice(row,8)))
+        a2 = std.simd.f32x8.add(a2,std.simd.f32x8.mul(s,std.simd.f32x8.load_slice(row,16)))
+        a3 = std.simd.f32x8.add(a3,std.simd.f32x8.mul(s,std.simd.f32x8.load_slice(row,24)))
+        a4 = std.simd.f32x8.add(a4,std.simd.f32x8.mul(s,std.simd.f32x8.load_slice(row,32)))
+        tail = std.simd.f32x4.add(tail,std.simd.f32x4.mul(std.simd.f32x4.splat(scores[j]),std.simd.f32x4.load_slice(row,40)))
+    }
+    std.simd.f32x8.store_slice(a0,mut y,0)
+    std.simd.f32x8.store_slice(a1,mut y,8)
+    std.simd.f32x8.store_slice(a2,mut y,16)
+    std.simd.f32x8.store_slice(a3,mut y,24)
+    std.simd.f32x8.store_slice(a4,mut y,32)
+    std.simd.f32x4.store_slice(tail,mut y,40)
+}

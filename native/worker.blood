@@ -1,0 +1,97 @@
+namespace lulabye
+
+// Long digital padding can overwhelm per-utterance mel normalization.
+// Leave 250 ms of context and never threshold low-amplitude speech.
+fn speech_end(audio: [f32]) -> u64 {
+    let end = audio.len()
+    while end > 0 && audio[end-1] == 0.0 { end = end - 1 }
+    if end == 0 { return 0 }
+    if audio.len() - end >= 16000 { return end + 4000 }
+    audio.len()
+}
+
+pub fn transcribe(blob: u64, size_bytes: u64, tokens: [u8], recorded: u64, mut audio: [f32], mut result: [u8]) -> u64 needs { Libm, Inference, std.sys.Clock, std.sys.Env, Files } {
+    if recorded > audio.len() { return 0 }
+    if recorded < 4000 { return 0 }
+    let samples = speech_end(audio[0..recorded])
+    if samples == 0 { return 0 }
+    let offsets: [u64; 1026] = [0; 1026]
+    let pieces: [u8; 65536] = [0; 65536]
+    if !load_tokens(tokens, mut pieces, mut offsets) { return 0 }
+    let table: [f32; 514] = [0.0; 514]
+    let win: [f32; 400] = [0.0; 400]
+    for i in 0..400 {
+        win[i] = (0.5 - 0.5 * std.f64.cos(2.0 * std.f64.PI * i.to_f64() / 399.0)).to_f32()
+    }
+    let edges: [f32; 82] = [0.0; 82]
+    let starts: [u64; 81] = [0; 81]
+    let bins: [u32; 512] = [0; 512]
+    let weights: [f32; 512] = [0.0; 512]
+    if twiddles(mut table) == 0 || filterbank(mut edges, mut starts, mut bins, mut weights) == 0 { return 0 }
+    let data: [f32; 64000] = [0.0; 64000]
+    let scores: [f32; 205000] = [0.0; 205000]
+    let ids: [u32; 200] = [0; 200]
+    let request = load_request(blob, size_bytes)
+    if !ready(request) { return 0 }
+    defer { close_request(request) }
+    let pos: u64 = 0
+    let used: u64 = 0
+    let timings: [u64;6] = [0;6]
+    mark(mut timings, 5)
+    let gate = env("LULABYE_NOISE") == "gate"
+    let floor: f64 = if env("LULABYE_NOISE") == "steady" { 1.0 } else { 0.0 }
+    let beam = env("LULABYE_DECODE") == "beam"
+    let shifted = env("LULABYE_DECODE") == "vote"
+    let allocations = std.perf.heap_allocs()
+    while pos < samples {
+        let size = cut(audio[pos..samples])
+        mark(mut timings, 0)
+        let end = pos + size
+        let count = (size+159)/160
+        if fused(audio[pos..end], win, table, edges, starts, bins, weights, mut data) == 0 { return 0 }
+        mark(mut timings, 1)
+        if gate && !suppress(mut data,800,count) { return 0 }
+        let ok = if floor > 0.0 { normalize_floor(mut data,800,count,floor) } else { normalize(mut data,800,count) }
+        if ok == 0 || !feed(request, data, count) { return 0 }
+        mark(mut timings, 2)
+        if infer(request) != 0 { return 0 }
+        mark(mut timings, 3)
+        if !fetch(request, count, mut scores) { return 0 }
+        let n = if beam { beam_decode(scores,(count+3)/4,mut ids) } else { decode_rows(scores,count,mut ids) }
+        if shifted {
+            n = consensus(request,mut data,count,mut scores,mut ids,n)
+            if n > ids.len() { return 0 }
+        }
+        let chunk: [u8; 16384] = [0; 16384]
+        let len = assemble(ids[0..n], pieces[0..offsets[1025]], offsets, mut chunk)
+        if len > chunk.len() { return 0 }
+        if used > 0 && len > 0 && chunk[0] != 32 {
+            if used == result.len() { return 0 }
+            result[used] = 32
+            used = used + 1
+        }
+        if len > result.len() - used { return 0 }
+        for i in 0..len { result[used+i] = chunk[i] }
+        used = used + len
+        pos = end
+        mark(mut timings, 4)
+    }
+    if std.perf.heap_allocs() != allocations { return 0 }
+    mark(mut timings, 6)
+    let first: u64 = 0
+    while first < used && is_space(result[first]) { first = first + 1 }
+    while used > first && is_space(result[used-1]) { used = used - 1 }
+    for i in 0..(used-first) { result[i] = result[first+i] }
+    used-first
+}
+
+pub fn doctor(blob: u64, size_bytes: u64, tokens: [u8]) -> u64 needs { Inference } {
+    let offsets: [u64; 1026] = [0; 1026]
+    let pieces: [u8; 65536] = [0; 65536]
+    if !load_tokens(tokens, mut pieces, mut offsets) { return 0 }
+    let request = load_request(blob, size_bytes)
+    if !ready(request) { return 0 }
+    close_request(request)
+    1
+}
+

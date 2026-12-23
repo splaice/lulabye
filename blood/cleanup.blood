@@ -1,0 +1,207 @@
+namespace lulabye
+
+fn is_word(b: u8) -> bool {
+    b >= 128 || (b >= 65 && b <= 90) || (b >= 97 && b <= 122) ||
+        (b >= 48 && b <= 57) || b == 95
+}
+
+fn is_space(b: u8) -> bool {
+    (b >= 9 && b <= 13) || b == 32
+}
+
+fn is_mark(b: u8) -> bool {
+    b == 46 || b == 44 || b == 63 || b == 33 || b == 58 || b == 59
+}
+
+fn ascii_lower(b: u8) -> u8 {
+    if b >= 65 && b <= 90 { b + 32 } else { b }
+}
+
+fn ascii_upper(b: u8) -> u8 {
+    if b >= 97 && b <= 122 { b - 32 } else { b }
+}
+
+fn eq_ci_str(tok: [u8], s: str) -> bool {
+    if tok.len() != s.len() { return false }
+    let i: u64 = 0
+    while i < tok.len() {
+        if ascii_lower(tok[i]) != ascii_lower(s.byte(i)) { return false }
+        i = i + 1
+    }
+    true
+}
+
+fn is_question_word(tok: [u8]) -> bool {
+    for word in ["who", "what", "where", "when", "why", "how", "which",
+                 "can", "could", "would", "should", "will", "is", "are",
+                 "was", "were", "do", "does", "did", "has", "have"] {
+        if eq_ci_str(tok, word) { return true }
+    }
+    false
+}
+
+fn is_greeting(prefix: [u8]) -> bool {
+    for word in ["hey", "hi", "hello", "dude", "you dude", "yo dude", "hey dude"] {
+        if eq_ci_str(prefix, word) { return true }
+    }
+    false
+}
+
+@export("lb_cleanup")
+pub fn cleanup(input: [u8], rules: [u8], offsets: [u64], flags: u8, mut output: [u8]) -> u64 {
+    let offset_count = offsets.len()
+    if offset_count < 1 || offset_count % 2 == 0 {
+        return std.u64.MAX
+    }
+    if offsets[0] != 0 {
+        return std.u64.MAX
+    }
+    if offsets[offset_count - 1] != rules.len() {
+        return std.u64.MAX
+    }
+    let oi: u64 = 1
+    while oi < offset_count {
+        if offsets[oi] <= offsets[oi - 1] {
+            return std.u64.MAX
+        }
+        oi = oi + 1
+    }
+
+    let cap = (flags & 1) != 0
+    let punct = (flags & 2) != 0
+    let pairs = (offset_count - 1) / 2
+    let n_in = input.len()
+    let out_cap = output.len()
+
+    let out_len: u64 = 0
+    let pos: u64 = 0
+    let start: bool = true
+    let question: bool = false
+    let sentence_offset: u64 = 0
+
+    while pos < n_in {
+        while pos < n_in && is_space(input[pos]) {
+            pos = pos + 1
+        }
+        if pos >= n_in { break }
+
+        let prev_space = pos > 0 && is_space(input[pos - 1])
+
+        // Strict improvement preserves the first rule when lengths tie.
+        let best_len: u64 = 0
+        let val_start: u64 = 0
+        let val_end: u64 = 0
+        let p: u64 = 0
+        while p < pairs {
+            let ks = offsets[p * 2]
+            let ke = offsets[p * 2 + 1]
+            let klen = ke - ks
+            if klen > best_len && klen <= n_in - pos {
+                let next_ok = pos + klen == n_in || !is_word(input[pos + klen])
+                if next_ok {
+                    let matches: bool = true
+                    let kj: u64 = 0
+                    while kj < klen {
+                        if ascii_lower(rules[ks + kj]) != ascii_lower(input[pos + kj]) {
+                            matches = false
+                            break
+                        }
+                        kj = kj + 1
+                    }
+                    if matches {
+                        best_len = klen
+                        val_start = offsets[p * 2 + 1]
+                        val_end = offsets[p * 2 + 2]
+                    }
+                }
+            }
+            p = p + 1
+        }
+
+        let replaced = best_len > 0
+        let consumed: u64 = 0
+        let tok: [u8] = if replaced {
+            consumed = best_len
+            rules[val_start..val_end]
+        } else if is_word(input[pos]) {
+            let end = pos + 1
+            while end < n_in && is_word(input[end]) {
+                end = end + 1
+            }
+            consumed = end - pos
+            input[pos..end]
+        } else {
+            consumed = 1
+            input[pos..pos + 1]
+        }
+
+        if out_len > 0 && prev_space {
+            let mark = tok.len() == 1 && is_mark(tok[0])
+            if !mark {
+                if out_len >= out_cap { return std.u64.MAX - 1 }
+                output[out_len] = 32
+                out_len = out_len + 1
+            }
+        }
+
+        let cap_first: bool = false
+        if tok.len() > 0 && is_word(tok[0]) {
+            if start {
+                sentence_offset = out_len
+            }
+            let greeting: bool = false
+            if punct && !start && out_len >= sentence_offset && out_len - sentence_offset <= 24 {
+                let e = out_len
+                while e > sentence_offset && (output[e - 1] == 32 || output[e - 1] == 44) {
+                    e = e - 1
+                }
+                greeting = is_greeting(output[sentence_offset..e])
+            }
+            if start || greeting {
+                question = is_question_word(tok)
+            }
+            if greeting && question && out_len > 0 && output[out_len - 1] == 32 {
+                let comma_space = out_len >= 2 && output[out_len - 2] == 44
+                if !comma_space {
+                    if out_len >= out_cap { return std.u64.MAX - 1 }
+                    output[out_len] = 32
+                    output[out_len - 1] = 44
+                    out_len = out_len + 1
+                }
+            }
+            if cap && !replaced {
+                let is_i = tok.len() == 1 && (tok[0] == 105 || tok[0] == 73)
+                if start || is_i {
+                    cap_first = true
+                }
+            }
+            start = false
+        }
+
+        let tj: u64 = 0
+        while tj < tok.len() {
+            if out_len >= out_cap { return std.u64.MAX - 1 }
+            let b = if tj == 0 && cap_first { ascii_upper(tok[tj]) } else { tok[tj] }
+            output[out_len] = b
+            out_len = out_len + 1
+            tj = tj + 1
+        }
+
+        let standalone_bang = tok.len() == 1 && (tok[0] == 33 || tok[0] == 63)
+        let standalone_period = tok.len() == 1 && tok[0] == 46 &&
+            (pos + consumed >= n_in || input[pos + consumed] == 32)
+        if standalone_bang || standalone_period {
+            start = true
+        }
+
+        pos = pos + consumed
+    }
+
+    if punct && out_len > 0 && is_word(output[out_len - 1]) {
+        if out_len >= out_cap { return std.u64.MAX - 1 }
+        output[out_len] = if question { 63 } else { 46 }
+        out_len = out_len + 1
+    }
+
+    out_len
+}

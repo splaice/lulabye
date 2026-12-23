@@ -1,0 +1,35 @@
+namespace lulabye
+
+fn window_energy(audio: [f32], end: u64) -> f32 {
+    let sum: f32 = 0.0
+    let start = end - 960
+    let j: u64 = 0
+    while j < 960 {
+        let v = audio[start + j]
+        sum = sum + v * v
+        j = j + 1
+    }
+    sum
+}
+
+@export("lb_cut")
+pub fn cut(audio: [f32]) -> u64 {
+    let length = audio.len()
+    if length <= 128000 {
+        return length
+    }
+    let tail = length - 4000
+    let start = if tail < 128000 { tail } else { 128000 }
+    let best_end: u64 = start
+    let best_energy = window_energy(audio, start)
+    let end: u64 = start - 160
+    while end > 96000 {
+        let energy = window_energy(audio, end)
+        if energy < best_energy {
+            best_energy = energy
+            best_end = end
+        }
+        end = end - 160
+    }
+    best_end - 480
+}

@@ -1,0 +1,7 @@
+namespace operators
+test "stride two padding" {
+    let x: [f32;64000]=[1.0;64000]
+    let y: [f32;180]=[2.0;180]
+    assert patches(x,1,16000,mut y)==0 && y[0]==2.0
+    assert patches(x,1,0,mut y)==1 && y[0]==0.0 && y[4]==1.0 && y[179]==1.0
+}

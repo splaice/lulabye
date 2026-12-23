@@ -1,0 +1,44 @@
+namespace lulabye
+
+fn load_tokens(src: [u8], mut pieces: [u8], mut offsets: [u64]) -> bool {
+    let p: u64 = 0
+    let n: u64 = 0
+    for id in 0..1025 {
+        offsets[id] = n
+        while p < src.len() && src[p] > 32 {
+            if n == pieces.len() { return false }
+            pieces[n] = src[p]
+            n = n + 1
+            p = p + 1
+        }
+        if n == offsets[id] || p >= src.len() || src[p] != 32 { return false }
+        p = p + 1
+        let start = p
+        let num: u64 = 0
+        while p < src.len() && src[p] >= 48 && src[p] <= 57 {
+            num = num * 10 + (src[p].to_u64() - 48)
+            if num > 1024 { return false }
+            p = p + 1
+        }
+        if p == start || num != id || (p < src.len() && src[p] != 10) { return false }
+        if p < src.len() { p = p + 1 }
+    }
+    offsets[1025] = n
+    let b = offsets[1024]
+    p == src.len() && n-b == 5 && pieces[b] == 60 && pieces[b+1] == 98 &&
+        pieces[b+2] == 108 && pieces[b+3] == 107 && pieces[b+4] == 62 && valid_utf8(pieces[0..n])
+}
+
+fn decode_rows(scores: [f32], frames: u64, mut ids: [u32]) -> u64 {
+    let n: u64 = 0
+    let previous: u64 = 1024
+    for r in 0..((frames+3)/4) {
+        let id = best(scores[r*1025..((r+1)*1025)])
+        if id != previous && id != 1024 {
+            ids[n] = id.to_u32()
+            n = n+1
+        }
+        previous = id
+    }
+    n
+}

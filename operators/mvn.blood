@@ -1,0 +1,27 @@
+namespace operators
+
+// Conformer layer normalization before scale and bias.
+pub fn mvn(x: [f32], mut out: [f32]) -> u64 {
+    if x.len() == 0 || x.len() % 176 != 0 || x.len() != out.len() { return 0 }
+    for row in 0..(x.len()/176) {
+        let base = row*176
+        let sum = std.simd.f32x8.splat(0.0)
+        for i in 0..22 {
+            sum = std.simd.f32x8.add(sum,std.simd.f32x8.load_slice(x,base+i*8))
+        }
+        let mean = std.simd.f32x8.splat(std.simd.f32x8.reduce_add(sum)/176.0)
+        let sq = std.simd.f32x8.splat(0.0)
+        for i in 0..22 {
+            let d = std.simd.f32x8.sub(std.simd.f32x8.load_slice(x,base+i*8),mean)
+            sq = std.simd.f32x8.fma(d,d,sq)
+        }
+        let variance = std.simd.f32x8.reduce_add(sq)/176.0
+        let scale = std.simd.f32x8.splat(1.0/std.f32.sqrt(variance+0.00001))
+        for i in 0..22 {
+            let p = base+i*8
+            let d = std.simd.f32x8.sub(std.simd.f32x8.load_slice(x,p),mean)
+            std.simd.f32x8.store_slice(std.simd.f32x8.mul(d,scale),mut out,p)
+        }
+    }
+    1
+}

@@ -1,0 +1,133 @@
+namespace operators
+
+// Reuse each vector pair across five rows when possible, four otherwise.
+pub fn linear(x: [f32], w: [f32], k: u64, n: u64, mut out: [f32]) -> u64 {
+    if !((k == 176 && (n == 176 || n == 704)) || (k == 704 && n == 176)) {
+        return 0
+    }
+    if w.len() != k*n || x.len() == 0 || x.len() > 200*k || x.len()%(4*k) != 0 ||
+        out.len() != (x.len()/k)*n { return 0 }
+    let rows = x.len()/k
+    if rows%5 == 0 {
+        if k == 704 { return tiled5(x,w,704,176,mut out) }
+        if n == 704 { return tiled5(x,w,176,704,mut out) }
+        return tiled5(x,w,176,176,mut out)
+    }
+    if k == 704 { return tiled(x,w,704,176,mut out) }
+    if n == 704 { return tiled(x,w,176,704,mut out) }
+    tiled(x,w,176,176,mut out)
+}
+
+@inline(always)
+priv fn tiled(x: [f32], w: [f32], k: u64, n: u64, mut out: [f32]) -> u64 {
+    for block in 0..(x.len()/(4*k)) {
+        let r = block*4
+        for tile in 0..(n/16) {
+            let j = tile*16
+            let c00 = std.simd.f32x8.splat(0.0)
+            let c01 = std.simd.f32x8.splat(0.0)
+            let c10 = std.simd.f32x8.splat(0.0)
+            let c11 = std.simd.f32x8.splat(0.0)
+            let c20 = std.simd.f32x8.splat(0.0)
+            let c21 = std.simd.f32x8.splat(0.0)
+            let c30 = std.simd.f32x8.splat(0.0)
+            let c31 = std.simd.f32x8.splat(0.0)
+            for t in 0..k {
+                let b0 = std.simd.f32x8.load_slice(w,j*k+t*16)
+                let b1 = std.simd.f32x8.load_slice(w,j*k+t*16+8)
+                let a0 = std.simd.f32x8.splat(x[(r+0)*k+t])
+                c00 = std.simd.f32x8.fma(a0,b0,c00)
+                c01 = std.simd.f32x8.fma(a0,b1,c01)
+                let a1 = std.simd.f32x8.splat(x[(r+1)*k+t])
+                c10 = std.simd.f32x8.fma(a1,b0,c10)
+                c11 = std.simd.f32x8.fma(a1,b1,c11)
+                let a2 = std.simd.f32x8.splat(x[(r+2)*k+t])
+                c20 = std.simd.f32x8.fma(a2,b0,c20)
+                c21 = std.simd.f32x8.fma(a2,b1,c21)
+                let a3 = std.simd.f32x8.splat(x[(r+3)*k+t])
+                c30 = std.simd.f32x8.fma(a3,b0,c30)
+                c31 = std.simd.f32x8.fma(a3,b1,c31)
+            }
+            std.simd.f32x8.store_slice(c00,mut out,(r+0)*n+j+0)
+            std.simd.f32x8.store_slice(c01,mut out,(r+0)*n+j+8)
+            std.simd.f32x8.store_slice(c10,mut out,(r+1)*n+j+0)
+            std.simd.f32x8.store_slice(c11,mut out,(r+1)*n+j+8)
+            std.simd.f32x8.store_slice(c20,mut out,(r+2)*n+j+0)
+            std.simd.f32x8.store_slice(c21,mut out,(r+2)*n+j+8)
+            std.simd.f32x8.store_slice(c30,mut out,(r+3)*n+j+0)
+            std.simd.f32x8.store_slice(c31,mut out,(r+3)*n+j+8)
+        }
+    }
+    1
+}
+
+// Five input rows amortize each weight-vector load across another accumulator pair.
+@inline(always)
+fn tiled5(x: [f32], w: [f32], k: u64, n: u64, mut out: [f32]) -> u64 {
+    for block in 0..(x.len()/(5*k)) {
+        let r = block*5
+        let row0 = x[(r+0)*k..(r+1)*k]
+        let row1 = x[(r+1)*k..(r+2)*k]
+        let row2 = x[(r+2)*k..(r+3)*k]
+        let row3 = x[(r+3)*k..(r+4)*k]
+        let row4 = x[(r+4)*k..(r+5)*k]
+        for tile in 0..(n/16) {
+            let j = tile*16
+            let panel = w[j*k..(j+16)*k]
+            let c00 = std.simd.f32x8.splat(0.0)
+            let c01 = std.simd.f32x8.splat(0.0)
+            let c10 = std.simd.f32x8.splat(0.0)
+            let c11 = std.simd.f32x8.splat(0.0)
+            let c20 = std.simd.f32x8.splat(0.0)
+            let c21 = std.simd.f32x8.splat(0.0)
+            let c30 = std.simd.f32x8.splat(0.0)
+            let c31 = std.simd.f32x8.splat(0.0)
+            let c40 = std.simd.f32x8.splat(0.0)
+            let c41 = std.simd.f32x8.splat(0.0)
+            for t in 0..k {
+                let b0 = std.simd.f32x8.load_slice(panel,t*16)
+                let b1 = std.simd.f32x8.load_slice(panel,t*16+8)
+                let a0 = std.simd.f32x8.splat(row0[t])
+                c00 = std.simd.f32x8.fma(a0,b0,c00)
+                c01 = std.simd.f32x8.fma(a0,b1,c01)
+                let a1 = std.simd.f32x8.splat(row1[t])
+                c10 = std.simd.f32x8.fma(a1,b0,c10)
+                c11 = std.simd.f32x8.fma(a1,b1,c11)
+                let a2 = std.simd.f32x8.splat(row2[t])
+                c20 = std.simd.f32x8.fma(a2,b0,c20)
+                c21 = std.simd.f32x8.fma(a2,b1,c21)
+                let a3 = std.simd.f32x8.splat(row3[t])
+                c30 = std.simd.f32x8.fma(a3,b0,c30)
+                c31 = std.simd.f32x8.fma(a3,b1,c31)
+                let a4 = std.simd.f32x8.splat(row4[t])
+                c40 = std.simd.f32x8.fma(a4,b0,c40)
+                c41 = std.simd.f32x8.fma(a4,b1,c41)
+            }
+            std.simd.f32x8.store_slice(c00,mut out,(r+0)*n+j+0)
+            std.simd.f32x8.store_slice(c01,mut out,(r+0)*n+j+8)
+            std.simd.f32x8.store_slice(c10,mut out,(r+1)*n+j+0)
+            std.simd.f32x8.store_slice(c11,mut out,(r+1)*n+j+8)
+            std.simd.f32x8.store_slice(c20,mut out,(r+2)*n+j+0)
+            std.simd.f32x8.store_slice(c21,mut out,(r+2)*n+j+8)
+            std.simd.f32x8.store_slice(c30,mut out,(r+3)*n+j+0)
+            std.simd.f32x8.store_slice(c31,mut out,(r+3)*n+j+8)
+            std.simd.f32x8.store_slice(c40,mut out,(r+4)*n+j+0)
+            std.simd.f32x8.store_slice(c41,mut out,(r+4)*n+j+8)
+        }
+    }
+    1
+}
+
+// Convert the constant once per projection, outside the inference loop.
+pub fn pack(w: [f32], k: u64, n: u64, mut packed: [f32]) -> u64 {
+    if !((k == 176 && (n == 176 || n == 704)) || (k == 704 && n == 176)) ||
+        w.len() != k*n || packed.len() != w.len() { return 0 }
+    for tile in 0..(n/16) {
+        for t in 0..k {
+            let src = t*n + tile*16
+            let dst = (tile*k+t)*16
+            for i in 0..16 { packed[dst+i] = w[src+i] }
+        }
+    }
+    1
+}

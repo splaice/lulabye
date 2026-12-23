@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export PATH="$PWD/.build/blood-sdk:$PATH"
+bash npu/headers.sh
+out=.build/npu-src
+binary=lulabye-npu
+if [[ ${1:-} == desktop ]]; then
+  out=.build/npu-only
+  binary=lulabye-desktop
+fi
+mkdir -p "$out"
+cc -std=c11 -I.build/ze npu/abi.c -o "$out/abi"
+"$out/abi" | diff -u npu/abi.expected -
+for f in blood/*.blood; do
+  case "$f" in *tests.blood|*package.blood) continue;; esac
+  sed '/^@export/d' "$f" >"$out/${f##*/}"
+done
+cp native/{files,audio,tokens,beam,shift,denoise,options,profile,worker}.blood native/package.lock npu/{inference,level_zero}.blood "$out/"
+if [[ $binary == lulabye-desktop ]]; then
+  cp native/{desktop,app,contracts_tests}.blood npu/desktop/*.blood "$out/"
+else
+  cp npu/{main,package}.blood "$out/"
+fi
+cd "$out"
+blood check
+blood lint
+blood build lulabye.main --release -o "../../$binary"

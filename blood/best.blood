@@ -1,0 +1,30 @@
+namespace lulabye
+
+// Fixed-width CTC rows. Exact integer indices fit in f32 lanes.
+@export("lb_best")
+pub fn best(row: [f32]) -> u64 {
+    if row.len() != 1025 { return std.u64.MAX }
+    let scores = std.simd.f32x8.load_slice(row,0)
+    let indices = std.simd.f32x8.from_array([0.0,1.0,2.0,3.0,4.0,5.0,6.0,7.0])
+    let at = indices
+    let stride = std.simd.f32x8.splat(8.0)
+    for i in 1..128 {
+        let s = std.simd.f32x8.load_slice(row,8*i)
+        at = std.simd.f32x8.add(at,stride)
+        let better = s > scores
+        indices = std.simd.f32x8.select(better,at,indices)
+        scores = std.simd.f32x8.select(better,s,scores)
+    }
+    let values = std.simd.f32x8.to_array(scores)
+    let ids = std.simd.f32x8.to_array(indices)
+    let answer: u64 = 1024
+    let top = row[1024]
+    for lane in 0..8 {
+        let id = ids[lane].to_u64()
+        if values[lane] > top || (values[lane] == top && id < answer) {
+            answer = id
+            top = values[lane]
+        }
+    }
+    answer
+}

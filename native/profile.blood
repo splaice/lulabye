@@ -1,0 +1,19 @@
+namespace lulabye
+fn mark(mut times: [u64], stage: u64) needs { std.sys.Clock, std.sys.Env, Files } {
+    if stage == 5 && env("LULABYE_PROFILE") != "" {
+        times[5] = std.sys.Clock.now()
+    }
+    if times[5] == 0 { return }
+    if stage < 5 {
+        let now = std.sys.Clock.now()
+        times[stage] = times[stage]+(now-times[5])
+        times[5] = now
+    } else if stage == 6 {
+        let line = "CTC-ms"
+        for i in 0..5 {
+            line = std.text.concat(line," ")
+            line = std.text.concat(line,std.text.show(times[i].to_f64()/1000000.0))
+        }
+        let _ = Files.write(2,std.text.concat(line,"\n"))
+    }
+}

@@ -1,0 +1,35 @@
+namespace lulabye
+
+test "eight independent columns preserve padding and reduction order" {
+    provide { Libm } {
+        let data: [f32; 20] = [99.0; 20]
+        let power: [f32; 16] = [1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0, 2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0]
+        assert mel8(power, [0.0,1.0,2.0,5.0], [0,2,3], [0,1,1], [0.5,0.25,1.0], 1, mut data) == 1
+        for j in 0..8 {
+            assert data[j+1] == Libm.logf(power[j] * 0.5 + 0.5 + 0.000000059604644775390625)
+            assert data[j+11] == 0.0
+        }
+        assert data[0] == 99.0 && data[9] == 99.0 && data[10] == 99.0 && data[19] == 99.0
+        assert mel8(power, [0.0,1.0,2.0], [0,1], [2], [1.0], 0, mut data) == 0
+        assert mel8(power, [0.0,1.0,2.0], [0,1], [1], [1.0], 13, mut data) == 0
+    }
+}
+
+test "hot SIMD and normalization calls allocate and copy no buffers" {
+    provide { Libm } {
+        let audio: [f32; 1280] = [0.1; 1280]
+        let win: [f32; 400] = [1.0; 400]
+        let frames: [f32; 4096] = [0.0; 4096]
+        let values: [f32; 8] = [0.0; 8]
+        let heaps = std.perf.heap_allocs()
+        let copies = std.perf.buffer_copies()
+        let w = window8(audio, 0, win, mut frames)
+        let m = mel8(frames, [0.0,1.0,2.0], [0,1], [0], [1.0], 0, mut values)
+        let n = normalize(mut values, 8, 8)
+        let heap_delta = std.perf.heap_allocs() - heaps
+        let copy_delta = std.perf.buffer_copies() - copies
+        assert w == 1 && m == 1 && n == 1
+        assert heap_delta == 0
+        assert copy_delta == 0
+    }
+}

@@ -1,0 +1,26 @@
+namespace lulabye
+
+test "blank resets repeats and padding is ignored" {
+    let ids: [u32; 7] = [0; 7]
+    let scores: [f32; 21] = [1.0,0.0,0.0, 1.0,0.0,0.0, 0.0,0.0,1.0, 1.0,0.0,0.0, 0.0,1.0,0.0, 0.0,1.0,0.0, 1.0,0.0,0.0]
+    assert collapse(scores, 3, 24, mut ids) == 3
+    assert ids[0] == 0
+    assert ids[1] == 0
+    assert ids[2] == 1
+}
+
+test "short final frame and first maximum" {
+    let ids: [u32; 2] = [99; 2]
+    assert collapse([0.0, 0.0, 1.0, -1.0, -1.0, -2.0], 3, 5, mut ids) == 1
+    assert ids[0] == 0
+    assert ids[1] == 99
+}
+
+test "empty, all blank and shorter than requested" {
+    let ids: [u32; 2] = [99; 2]
+    assert collapse([1.0, 0.0], 2, 0, mut ids) == 0
+    assert collapse([0.0, 1.0, 0.0, 1.0], 2, 8, mut ids) == 0
+    assert ids[0] == 99
+    assert collapse([1.0, 0.0], 2, 800, mut ids) == 1
+    assert ids[0] == 0
+}

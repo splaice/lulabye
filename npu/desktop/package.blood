@@ -1,0 +1,48 @@
+Package {
+    name: "desktop"
+    deps: [Dep { name: "toml", source: .Blood }]
+    ffi: Ffi {
+        symbols: [
+            "_exit",
+            "access",
+            "ze*","@indirect",
+            "close",
+            "dup2",
+            "execl",
+            "execlp",
+            "fcntl",
+            "flock",
+            "fork",
+            "fwrite",
+            "getpid",
+            "getppid",
+            "getrusage",
+            "kill",
+            "logf",
+            "lseek",
+            "mallopt",
+            "memcpy",
+            "memfd_create",
+            "mmap",
+            "munmap",
+            "open",
+            "pclose",
+            "pipe2",
+            "popen",
+            "prctl",
+            "pread",
+            "read",
+            "setrlimit",
+            "setsid",
+            "sf_close",
+            "sf_open",
+            "sf_readf_float",
+            "signal",
+            "unlink",
+            "usleep",
+            "waitpid",
+            "write"
+        ]
+        linux: Link { libs: ["ze_loader", "m", "sndfile"] }
+    }
+}

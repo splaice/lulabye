@@ -1,0 +1,12 @@
+LulaBye 0.1.0 — local installation test build. No license for public
+distribution of LulaBye's own source code has been selected.
+
+English Conformer CTC Medium by NVIDIA, converted by csukuangfj.
+Original: https://catalog.ngc.nvidia.com/orgs/nvidia/teams/nemo/models/stt_en_conformer_ctc_medium
+NVIDIA terms: https://ngc.nvidia.com/legal/terms
+Conversion: https://huggingface.co/csukuangfj/sherpa-onnx-nemo-ctc-en-conformer-medium/tree/1ff1f9cf6cc2ec9f7b57c21d8e3d6262be2942ab
+The conversion repository lists Apache-2.0.
+License: https://www.apache.org/licenses/LICENSE-2.0
+The graph was reshaped and compiled from the verified ONNX model for the
+local Intel NPU. The token file is unmodified. OpenVINO is a build-time
+tool. No OpenVINO runtime or compiler is included in this package.

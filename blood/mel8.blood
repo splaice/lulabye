@@ -1,0 +1,69 @@
+namespace lulabye
+
+@export("lb_mel8")
+pub fn mel8(power: [f32], edges: [f32], offsets: [u64], bins: [u32], weights: [f32], t: u64, mut data: [f32]) -> u64 needs { Libm } {
+    run_mel8(power, edges, offsets, bins, weights, t, mut data)
+}
+
+fn run_mel8(power: [f32], edges: [f32], offsets: [u64], bins: [u32], weights: [f32], t: u64, mut data: [f32]) -> u64 needs { Libm } {
+    let edge_len = edges.len()
+    if edge_len < 3 {
+        return 0
+    }
+    let bands = edge_len - 2
+    if offsets.len() != bands + 1 || offsets[0] != 0 {
+        return 0
+    }
+    let data_len = data.len()
+    if data_len == 0 || data_len % bands != 0 {
+        return 0
+    }
+    let stride = data_len / bands
+    if t > stride || stride - t < 8 {
+        return 0
+    }
+    let power_len = power.len()
+    if power_len == 0 || power_len % 8 != 0 {
+        return 0
+    }
+    let power_bins = power_len / 8
+    let bins_len = bins.len()
+    let weights_len = weights.len()
+
+    let b: u64 = 0
+    while b < bands {
+        let start = offsets[b]
+        let end = offsets[b + 1]
+        if end < start || end > bins_len || end > weights_len {
+            return 0
+        }
+        let width = edges[b + 2] - edges[b]
+        if width <= 0.0 {
+            return 0
+        }
+        let sum = std.simd.f32x8.splat(0.0)
+        let i: u64 = start
+        while i < end {
+            let bin = bins[i].to_u64()
+            if bin >= power_bins {
+                return 0
+            }
+            let p = std.simd.f32x8.load_slice(power, bin * 8)
+            let w = std.simd.f32x8.splat(weights[i])
+            let prod = std.simd.f32x8.mul(p, w)
+            sum = std.simd.f32x8.add(sum, prod)
+            i = i + 1
+        }
+        let scaled = std.simd.f32x8.div(std.simd.f32x8.mul(sum, std.simd.f32x8.splat(2.0)), std.simd.f32x8.splat(width))
+        let shifted = std.simd.f32x8.add(scaled, std.simd.f32x8.splat(0.000000059604644775390625))
+        let lanes = std.simd.f32x8.to_array(shifted)
+        let base = b * stride + t
+        let j: u64 = 0
+        while j < 8 {
+            data[base + j] = Libm.logf(lanes[j])
+            j = j + 1
+        }
+        b = b + 1
+    }
+    1
+}

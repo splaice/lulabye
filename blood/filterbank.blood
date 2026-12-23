@@ -1,0 +1,52 @@
+namespace lulabye
+
+@export("lb_filterbank")
+pub fn filterbank(mut edges: [f32], mut offsets: [u64], mut bins: [u32], mut weights: [f32]) -> u64 {
+    let edge_len = edges.len()
+    if edge_len < 3 {
+        return 0
+    }
+    let bands = edge_len - 2
+    if offsets.len() != bands + 1 {
+        return 0
+    }
+    let step: f64 = std.f64.ln(6.4) / 27.0
+    let max_m: f64 = 15.0 + std.f64.ln(8.0) / step
+    let b: u64 = 0
+    while b < edge_len {
+        let m: f64 = b.to_f64() * max_m / (bands + 1).to_f64()
+        let hz: f64 = if m < 15.0 {
+            m * 200.0 / 3.0
+        } else {
+            1000.0 * std.f64.exp(step * (m - 15.0))
+        }
+        edges[b] = hz.to_f32()
+        b = b + 1
+    }
+    offsets[0] = 0
+    let pos: u64 = 0
+    let first: u64 = 1
+    b = 0
+    while b < bands {
+        let l = edges[b]
+        let mid = edges[b + 1]
+        let r = edges[b + 2]
+        // The lower edge moves monotonically with the band.
+        while first <= 256 && first.to_f32() * 31.25 <= l { first += 1 }
+        let k = first
+        while k <= 256 {
+            let hz = k.to_f32() * 31.25
+            if hz >= r { break }
+            if pos >= bins.len() || pos >= weights.len() { return 0 }
+            bins[pos] = k.to_u32()
+            let a: f32 = (hz - l) / (mid - l)
+            let c: f32 = (r - hz) / (r - mid)
+            weights[pos] = std.f32.min(a, c)
+            pos = pos + 1
+            k = k + 1
+        }
+        offsets[b + 1] = pos
+        b = b + 1
+    }
+    1
+}

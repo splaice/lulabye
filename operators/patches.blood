@@ -1,0 +1,31 @@
+namespace operators
+
+pub fn patches(x: [f32], channels: u64, start: u64, mut out: [f32]) -> u64 {
+    // The second convolution receives its top and bottom halo explicitly.
+    let strip = channels == 176 && x.len() == 21120
+    let h: u64 = if strip { 3 } else if channels == 1 { 800 } else if channels == 176 { 400 } else { return 0 }
+    let w: u64 = if channels == 1 { 80 } else { 40 }
+    if x.len() != h*w*channels || out.len() != 20*9*channels { return 0 }
+    let oh: u64 = if strip { 1 } else { h/2 }
+    let ow = (w - 1)/2 + 1
+    if start % 20 != 0 || start > oh*ow - 20 { return 0 }
+    for p in 0..20 {
+        let pixel = start + p
+        let oy = pixel / ow
+        let ox = pixel % ow
+        for ky in 0..3 {
+            let iy = oy*2 + ky + (if strip { 1u64 } else { 0u64 })
+            for kx in 0..3 {
+                let ix = ox*2 + kx
+                let dst = (p*9 + ky*3 + kx)*channels
+                if iy >= 1 && iy <= h && ix >= 1 && ix <= w {
+                    let src = ((iy - 1)*w + (ix - 1))*channels
+                    for c in 0..channels { out[dst + c] = x[src + c] }
+                } else {
+                    for c in 0..channels { out[dst + c] = 0.0 }
+                }
+            }
+        }
+    }
+    1
+}

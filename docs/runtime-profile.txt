@@ -1,0 +1,83 @@
+Worker columns: run (0 = warm-up), clip, input, peak RSS MB, user ms, system ms, total CPU ms, elapsed ms, inference elapsed ms
+
+0.1.0-2
+0 short file 65.257 30.407 147.295 177.702 229.976 62.881
+0 short toggle 65.253 38.153 70.514 108.667 139.132 58.771
+0 long file 72.688 404.051 74.652 478.703 871.105 801.253
+0 long toggle 72.319 375.804 63.451 439.255 797.823 739.639
+1 short file 65.606 31.583 46.279 77.862 107.302 57.439
+1 short toggle 65.315 34.202 52.734 86.936 113.3 57.223
+1 long file 72.618 369.27 48.683 417.953 756.798 698.948
+1 long toggle 72.409 370.879 58.509 429.388 782.688 721.176
+2 short file 65.511 32.469 43.118 75.587 106.174 60.54
+2 short toggle 65.249 35.63 58.346 93.976 120.724 59.959
+2 long file 72.704 370.135 61.424 431.559 782.413 718.835
+2 long toggle 72.217 378.305 59.673 437.978 789.107 727.281
+3 short file 65.364 31.911 49.273 81.184 111.196 58.666
+3 short toggle 65.253 35.276 61.651 96.927 129.658 60.385
+3 long file 72.679 372.965 61.874 434.839 789.089 726.634
+3 long toggle 72.552 371.58 62.257 433.837 775.615 715.633
+4 short file 65.614 32.425 51.561 83.986 114.596 57.986
+4 short toggle 65.208 29.955 61.936 91.891 119.285 59.977
+4 long file 72.872 385.806 55.28 441.086 794.468 730.014
+4 long toggle 72.389 377.378 61.396 438.774 806.441 747.057
+5 short file 65.475 28.078 52.772 80.85 111.281 59.379
+5 short toggle 65.208 32.22 57.656 89.876 118.47 58.785
+5 long file 72.659 372.068 56.584 428.652 805.017 745.732
+5 long toggle 72.561 367.284 47.33 414.614 699.268 647.88
+('short', 'file') median RSS/user/sys/CPU/wall/decode 65.511 31.911 49.273 80.85 111.196 58.666 max RSS 65.6138
+('short', 'toggle') median RSS/user/sys/CPU/wall/decode 65.249 34.202 58.346 91.891 119.285 59.959 max RSS 65.3148
+('long', 'file') median RSS/user/sys/CPU/wall/decode 72.679 372.068 56.584 431.559 789.089 726.634 max RSS 72.8719
+('long', 'toggle') median RSS/user/sys/CPU/wall/decode 72.409 371.58 59.673 433.837 782.688 721.176 max RSS 72.5606
+
+0.1.0-1
+0 short file 67.207 45.106 208.846 253.952 328.97 150.359
+0 short toggle 67.207 57.512 182.344 239.856 271.201 141.702
+0 long file 74.859 762.505 143.686 906.191 1375.516 1265.39
+0 long toggle 74.445 855.126 190.538 1045.664 1506.826 1366.89
+1 short file 67.535 78.389 149.297 227.686 262.854 138.526
+1 short toggle 66.974 51.518 153.11 204.628 242.524 120.986
+1 long file 74.621 653.838 121.93 775.768 1215.349 1127.93
+1 long toggle 74.183 786.17 155.12 941.29 1403.023 1265.15
+2 short file 67.633 73.204 154.357 227.561 261.812 135.59
+2 short toggle 67.178 37.22 139.202 176.422 206.86 111.326
+2 long file 74.789 781.487 136.752 918.239 1381.722 1289.22
+2 long toggle 74.424 817.97 159.253 977.223 1436.292 1307.89
+3 short file 67.543 65.178 149.57 214.748 249.015 131.373
+3 short toggle 67.31 36.48 115.253 151.733 180.145 111.329
+3 long file 74.752 779.799 122.376 902.175 1365.899 1282.31
+3 long toggle 74.494 863.557 185.573 1049.13 1514.644 1363.36
+4 short file 67.625 65.177 142.754 207.931 242.036 121.353
+4 short toggle 67.297 37.283 121.407 158.69 186.031 113.631
+4 long file 74.695 715.666 121.007 836.673 1286.664 1202.62
+4 long toggle 74.547 701.913 184.083 885.996 1318.734 1167.11
+5 short file 67.506 43.732 104.261 147.993 182.613 95.433
+5 short toggle 67.314 43.16 108.952 152.112 179.967 108.572
+5 long file 74.465 379.07 56.56 435.63 808.287 748.975
+5 long toggle 74.424 367.82 60.397 428.217 784.287 723.832
+('short', 'file') median RSS/user/sys/CPU/wall/decode 67.543 65.178 149.297 214.748 249.015 131.373 max RSS 67.6332
+('short', 'toggle') median RSS/user/sys/CPU/wall/decode 67.297 37.283 121.407 158.69 186.031 111.329 max RSS 67.3137
+('long', 'file') median RSS/user/sys/CPU/wall/decode 74.695 715.666 121.93 836.673 1286.664 1202.62 max RSS 74.7889
+('long', 'toggle') median RSS/user/sys/CPU/wall/decode 74.424 786.17 159.253 941.29 1403.023 1265.15 max RSS 74.5472
+
+Wayland: usr = 0.1.0-2, /usr = 0.1.0-1
+1 usr
+2288.381 ms CPU 4 click-through strips, 215 frames, 13.9 MB helper peak RSS
+1 /usr
+2828.060 ms CPU 4 click-through strips, 215 frames, 14.1 MB helper peak RSS
+2 usr
+2298.905 ms CPU 4 click-through strips, 215 frames, 14.0 MB helper peak RSS
+2 /usr
+2953.557 ms CPU 4 click-through strips, 215 frames, 13.9 MB helper peak RSS
+3 usr
+2276.019 ms CPU 4 click-through strips, 215 frames, 14.0 MB helper peak RSS
+3 /usr
+2740.548 ms CPU 4 click-through strips, 215 frames, 14.1 MB helper peak RSS
+4 usr
+2166.576 ms CPU 4 click-through strips, 215 frames, 14.0 MB helper peak RSS
+4 /usr
+2816.270 ms CPU 4 click-through strips, 215 frames, 14.0 MB helper peak RSS
+5 usr
+2231.616 ms CPU 4 click-through strips, 215 frames, 14.0 MB helper peak RSS
+5 /usr
+2790.353 ms CPU 4 click-through strips, 215 frames, 14.1 MB helper peak RSS

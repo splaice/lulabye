@@ -1,0 +1,21 @@
+namespace lulabye
+
+// Development-only OpenVINO oracle and ONNX compiler.
+fn oracle() -> u8 needs { Compiler, std.sys.Fs, Files, AudioFile, std.mem.Arena, std.sys.Env, std.sys.Clock, std.os.Libc, Libm, Inference, Desktop } {
+    let args = std.os.args()
+    if !is_adapter() && args.len()==2 && args[0]=="prepare-ctc" && args[1]=="NPU" {
+        let exe = std.os.self_path() catch { std.os.Errno { .. } => { return 1 } }
+        let root = std.path.parent(exe) catch { std.NotFound { .. } => { return 1 } }
+        let cache = std.path.join(root,"ctc")
+        std.sys.Fs.make_dir_all(cache) catch { std.sys.IoError { .. } => { return 1 } }
+        return prepare(root,cache)
+    }
+    run()
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc, std.mem.Arena, Files, Compiler, AudioFile, Desktop, Libm, Inference } {
+        Files.mallopt(-8,2)
+        report(oracle())
+    }
+}

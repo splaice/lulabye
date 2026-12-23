@@ -1,0 +1,319 @@
+namespace overlay
+
+// Four disjoint ARGB strips packed top, bottom, left, right.
+@derive(Copy)
+struct Canvas {
+    w: i32
+    h: i32
+    band: i32
+    base: i32
+    scale: f32
+    flow: bool
+}
+fn unit(x: f32) -> f32 { std.f32.min(1.0,std.f32.max(0.0,x)) }
+fn sq(x: f32) -> f32 { x*x }
+fn ease(x: f32) -> f32 {
+    let a = unit(x)
+    a*a*(3.0-2.0*a)
+}
+fn hash(n: u32) -> u32 {
+    let x = n
+    x = std.u32.wrapping_mul(x ^ (x>>16),0x7feb352d)
+    x = std.u32.wrapping_mul(x ^ (x>>15),0x846ca68b)
+    x ^ (x>>16)
+}
+fn rnd(seed: u32, n: u64) -> f32 {
+    let key = std.u32.wrapping_add(seed,std.u32.wrapping_mul(n.to_u32(),0x9e3779b9))
+    (hash(key)>>8).to_f32()/16777216.0
+}
+fn blend(a: u32,b: u32,k: f32) -> u32 {
+    let f = (256.0*unit(k)).to_u32()
+    let rb = ((a&0xff00ff)*(256-f)+(b&0xff00ff)*f)>>8
+    let g = ((a&0xff00)*(256-f)+(b&0xff00)*f)>>8
+    (rb&0xff00ff)|(g&0xff00)
+}
+fn dot(c: Canvas, mut buf: [u32], x: i32,y: i32,color: u32,alpha: f32) {
+    if x<0 || x>=c.w || y<0 || y>=c.h || alpha<0.004 { return }
+    if c.flow && (y<c.h/2 || (x>=c.band && x<c.w-c.band && y<c.h-c.h/10)) { return }
+    let pos = y*c.w+x
+    if y>=c.band && y<c.base {
+        let origin = c.w*(c.band+c.h-c.base)+(y-c.band)*c.band
+        if x<c.band { pos=origin+x }
+        else if x>=c.w-c.band { pos=origin+(c.base-c.band)*c.band+x-(c.w-c.band) }
+        else { return }
+    } else if y>=c.base { pos=(y-c.base+c.band)*c.w+x }
+    let i = pos.to_u64()
+    let prev = buf[i]
+    let a = (256.0*unit(alpha)).to_u32()
+    let opacity = (255*a+(prev>>24)*(256-a))>>8
+    buf[i] = (opacity<<24)|blend(prev,color,alpha)
+}
+fn bead(c: Canvas, mut buf: [u32], x: f32,y: f32,r: f32,stretch: f32,color: u32,power: f32) {
+    if r<=0.0 || power<=0.0 { return }
+    let rx=std.f32.max(0.65,c.scale*r/std.f32.sqrt(stretch))
+    let ry=std.f32.max(0.65,c.scale*r*stretch)
+    let cx=x*c.scale-0.5
+    let cy=y*c.scale-0.5
+    let j=(cy-ry-1.0).to_i32()
+    while j.to_f32()<=cy+ry+1.0 {
+        let v=(j.to_f32()-cy)/ry
+        let i=(cx-rx-1.0).to_i32()
+        while i.to_f32()<=cx+rx+1.0 {
+            let u=(i.to_f32()-cx)/rx
+            let d2=u*u+v*v
+            if c.flow && d2<1.56 {
+                let d=std.f32.sqrt(d2)
+                let depth=unit(0.9-0.56*d)
+                let gloss=0.84*sq(unit(1.0-sq((u-0.36)*3.0)-sq((v+0.44)*4.0)))+0.29*unit(1.0-std.f32.abs(d-0.78)*8.0)
+                let hue=blend(blend(0xff1c2e,0x740013,depth),0xffae9c,gloss)
+                dot(c,mut buf,i,j,hue,power*unit((0.99-d)*rx+0.5)*(0.28+0.59*depth))
+            } else if !c.flow && d2<1.0 {
+                dot(c,mut buf,i,j,color,power*sq(1.0-d2))
+            }
+            i=i+1
+        }
+        j=j+1
+    }
+}
+
+fn dust(c: Canvas,mut buf: [u32], colors: [u32], time: f32, voice: f32, fade: f32) {
+    let w=c.w.to_f32()/c.scale
+    let h=c.h.to_f32()/c.scale
+    let perimeter=2.0*(w+h)
+    let t=time*0.65
+    for i in 0..(perimeter*1.85).to_u64() {
+        let key=hash(i.to_u32()+5068114)
+        let phase=rnd(key,1)
+        let speed=rnd(key,2)
+        let depth=rnd(key,3)
+        let hue=rnd(key,5)
+        let size=rnd(key,4)
+        let p=phase+t*(0.42+0.54*speed)
+        let life=p-std.f32.floor(p)
+        let dir=if hue<0.23 { -1.0f32 } else { 1.0f32 }
+        let arc=rnd(key,0)*perimeter+dir*life*(14.0+42.0*speed)+4.0*std.f32.sin(5.0*t+6.283*phase)
+        arc=arc-std.f32.floor(arc/perimeter)*perimeter
+        let angle=6.283*arc/perimeter
+        let wave=sq(0.5+0.5*std.f32.sin(angle*5.0-2.8*t+1.7*std.f32.sin(angle*3.0+1.4*t)))
+        let taper=ease(std.f32.min(arc-w,perimeter-arc)/h)
+        let twinkle=rnd(key,6)
+        let a=unit(time*5.0)*(1.0-fade*fade)*std.f32.sin(3.14159*life)*(0.52+0.68*wave+0.49*voice)*(0.68+0.22*std.f32.sin(t*(4.0+9.0*speed)+twinkle*6.283))*(0.53+0.47*taper)
+        let shift=0.3+sq(depth)*(3.0+life*(12.0+12.0*wave+12.0*voice))+sq(fade)*(5.0+16.0*depth)+depth*1.4*std.f32.sin(angle*15.0+4.0*t+6.283*phase)
+        let d=0.7+shift*(0.22+0.78*taper)
+        a=a*unit((c.band.to_f32()/c.scale-d)/4.0)
+        let x=arc
+        let y=d
+        if arc>=w && arc<w+h { x=w-d
+ y=arc-w }
+        else if arc>=w+h && arc<2.0*w+h { x=2.0*w+h-arc
+ y=h-d }
+        else if arc>=2.0*w+h { x=d
+ y=perimeter-arc }
+        let r=(0.75+1.13*size*size*size+0.2*voice)*(0.77+0.23*taper)
+        let color=if hue<0.13 { colors[2] } else { blend(colors[0],colors[1],hue*hue*hue) }
+        if size>0.86 {
+            bead(c,mut buf,x,y,r*3.7,1.0,color,a*0.33)
+            color=blend(color,0xfff9ed,size*size*size*0.62)
+        }
+        bead(c,mut buf,x,y,r,1.0,color,a*(0.86+size*size*size))
+        if twinkle>0.982 && a>0.46 {
+            for j in 1..(4.0*c.scale).to_u64() {
+                let b=a*0.6*(1.0-j.to_f32()/(4.0*c.scale))
+                let xx=(x*c.scale).to_i32()
+                let yy=(y*c.scale).to_i32()
+                dot(c,mut buf,xx+j.to_i32(),yy,color,b)
+                dot(c,mut buf,xx-j.to_i32(),yy,color,b)
+                dot(c,mut buf,xx,yy+j.to_i32(),color,b)
+                dot(c,mut buf,xx,yy-j.to_i32(),color,b)
+            }
+        }
+    }
+}
+
+// Replay a bounded interval of seeded events. Frame skips never move a stain.
+fn waterline(x: f32,w: f32,t: f32,scale: f32) -> f32 {
+    let edge=std.f32.min(x,w-x)
+    let reach=ease((t-0.70)/1.45)*(0.5*w+30.0)
+    let ripple=0.18*std.f32.sin(x*0.09+t*4.3)+0.11*std.f32.sin(x*0.24-t*8.5)
+    9.0*scale*ease((t-0.70)/0.53)*(0.77+ripple+0.75*std.f32.exp(-edge/17.34))*ease((reach-edge)/30.0)
+}
+
+fn flow(c: Canvas,mut buf: [u32],seed: u32,t: f32,voice: f32,opacity: f32) {
+    let s=c.scale
+    let w=c.w.to_f32()/s
+    let h=c.h.to_f32()/s
+    let size=c.band.to_f32()/(40.0*s)
+    let gravity=h/sq(0.57)
+    let hits: [f32;672]=[0.0;672]
+    let count: u64=0
+    for lane in 0..4 {
+        let bottom=lane>=2
+        let side=lane%2
+        let sign=if side==0 { 1.0f32 } else { -1.0f32 }
+        let stream=hash(seed ^ (lane+1).to_u32())
+        let at=if bottom { 0.28+0.16*rnd(stream,4) } else { 0.0f32 }
+        let interval=std.f32.min(0.44,std.f32.max(0.085,180.0/w))
+        let n: u64=0
+        while at<=t {
+            let key=hash(stream ^ n.to_u32())
+            let age=t-at
+            let event=n
+            n=n+1
+            at=at+(if bottom { interval*(0.8+0.4*rnd(key,0)) } else if event<2 { 0.044+0.033*rnd(key,0) } else { 0.12+0.23*rnd(key,0) })
+            if age>4.5 { continue }
+            // Permute 15 slots with a coprime stride, assigning 1:2:3:4:5 to five bands.
+            let y: f32=0.0
+            let x=(5.0+24.0*rnd(key,1))*size
+            if bottom {
+                let inset=std.f32.min(40.0,w*0.25)
+                let slot=(event*3+(rnd(stream,event/5)*5.0).to_u64())%5
+                x=inset+(0.5*w-inset)*(slot.to_f32()+0.03+0.94*rnd(key,1))/5.0
+                y=h*(0.90+0.09*std.f32.sqrt(rnd(key,2)))
+            } else if event<3 {
+                let zone=(event+(rnd(stream,0)*3.0).to_u64())%3
+                y=h*(0.535+0.1425*zone.to_f32()+0.0325*rnd(key,2))
+            } else {
+                let slot=((event-3)*7+(rnd(stream,(event-3)/15)*15.0).to_u64())%15
+                let band=if slot<1 {0u64} else if slot<3 {1u64} else if slot<6 {2u64} else if slot<10 {3u64} else {4u64}
+                y=h*(0.5+0.1*(band.to_f32()+0.02+0.92*rnd(key,2)))
+            }
+            if side==1 { x=w-x }
+            let amount=if bottom {0.29+0.49*rnd(key,3)} else {(0.38+0.53*rnd(key,3))*(0.31+0.92*y/h)}
+            // Capillary length of about 8.67 logical pixels at 3.6 px/mm.
+            let r=size*8.67*amount
+            let fresh=1.0-ease(age/0.4)
+            let wet=opacity*(1.0-ease((age-1.4)/3.1))
+            let core=r*(0.28+0.72*ease(age/0.065)+0.25*std.f32.exp(-sq((age-0.075)/0.052)))*(1.0+0.23*voice*fresh)*(1.0-0.38*ease(age/1.1))
+            let strength=wet*(0.82+0.18*voice*fresh)
+            bead(c,mut buf,x,y,core,1.08,0,strength)
+            for k in 0..7 {
+                let a=6.283*rnd(key,10+k)
+                let d=core*(0.45+0.57*rnd(key,20+k))
+                bead(c,mut buf,x+d*std.f32.cos(a),y+d*std.f32.sin(a),core*(0.22+0.34*rnd(key,30+k)),1.1,0,strength)
+            }
+            let direction=if bottom {-3.14*rnd(key,39)} else {5.0*rnd(key,39)-2.5}
+            for k in 0..22 {
+                let span=if k<10 {1.7f32} else {6.28f32}
+                let a=direction+(rnd(key,40+k)-0.5)*span
+                let u=1.0-sq(1.0-unit(age/(0.06+0.15*rnd(key,100+k))))
+                let distance=(0.8+4.8*rnd(key,70+k))*r*u
+                let dx=sign*std.f32.cos(a)*distance
+                let dy=std.f32.sin(a)*distance*1.45
+                let radius=size*(0.53+1.42*sq(rnd(key,130+k)))
+                let power=wet*(0.63+0.35*fresh)*(0.78+0.22*voice*fresh)
+                if k<7 {
+                    for j in 0..(distance*s).to_u64() {
+                        let f=j.to_f32()/(distance*s)
+                        let xx=(x+dx*f*0.76)*s
+                        let yy=(y+dy*f*0.76)*s
+                        let width=(radius*s*(1.0-0.84*f)).to_i32()
+                        let m=0-width
+                        while m<=width {
+                            dot(c,mut buf,(xx-m.to_f32()*dy/distance).to_i32(),(yy+m.to_f32()*dx/distance).to_i32(),0xb11226,power*0.42)
+                            m=m+1
+                        }
+                    }
+                }
+                if k>=12 { power=power*(0.5+0.5*voice*fresh) }
+                bead(c,mut buf,x+dx,y+dy+size*u*u*3.0,radius,1.0+0.56*(1.0-u),0,power)
+            }
+            if age<0.36 {
+                for k in 0..14 {
+                    let p=age/(0.17+0.19*rnd(key,200+k))
+                    if p<1.0 {
+                        let vx=sign*(rnd(key,220+k)-0.28)*45.0
+                        let vy=110.0*rnd(key,240+k)-74.0
+                        bead(c,mut buf,x+size*vx*p,y+size*(vy*p+26.0*p*p),size*(0.65+1.1*rnd(key,260+k)),1.36,0,opacity*(0.24+0.76*voice)*(1.0-ease(p)))
+                    }
+                }
+            }
+            if amount<0.51 { continue }
+            let delay=0.09+0.29*rnd(key,170)
+            let duration=0.39+0.82*rnd(key,171)
+            let u=unit((age-delay)/duration)
+            let run=std.f32.min(h*(0.045+0.18*rnd(key,172)),(h-y)*0.64)
+            let drift=sign*(12.0*rnd(key,173)-6.0)*size
+            let path=run*u*u
+            let pulse=voice*(1.0-ease(age/1.3))
+            let j=(y*s).to_i32()
+            while j.to_f32()<(y+path)*s {
+                let d=unit(((j.to_f32()+0.5)/s-y)/run)
+                let center=(x+drift*d+size*1.7*std.f32.sin(12.57*d)*std.f32.sin(3.14*d))*s
+                let width=s*r*(0.19+0.13*pulse+0.07*std.f32.sin(25.0*d))
+                let i=(center-width).to_i32()
+                while i.to_f32()<center+width {
+                    let dist=i.to_f32()+0.5-center
+                    dot(c,mut buf,i,j,blend(0xa80b20,0xff8e87,0.35*unit(1.0-std.f32.abs(dist-0.55*width))),wet*(0.74+0.26*pulse)*unit(0.5+width-std.f32.abs(dist)))
+                    i=i+1
+                }
+                j=j+1
+            }
+            let fall=age-delay-duration
+            let radius=r*0.65
+            if fall<0.0 {
+                bead(c,mut buf,x+drift*u*u,y+path,radius*(0.42+0.58*u),1.18+0.23*u,0,wet)
+                continue
+            }
+            let flight: f32=0.0
+            for step in 0..4 {
+                let depth=waterline(x+drift*(1.0+flight),w,t-fall+flight,size)
+                flight=std.f32.sqrt(2.0*std.f32.max(0.0,h-depth-radius-y-run)/gravity)
+            }
+            if fall<flight {
+                bead(c,mut buf,x+drift*(1.0+fall),y+run+0.5*gravity*fall*fall,radius,1.4-0.26*std.f32.sin(fall*24.0),0,opacity)
+            } else if fall-flight<0.62 && count<224 {
+                let impact=x+drift*(1.0+flight)
+                let a=fall-flight
+                let power=size*(0.45+0.75*amount)*unit(flight*4.0)
+                hits[3*count]=impact
+                hits[3*count+1]=a
+                hits[3*count+2]=power
+                count=count+1
+                for k in 0..(1+(5.0*rnd(key,180)).to_u64()) {
+                    let p=a/(0.18+0.15*rnd(key,181+k))
+                    if p>=1.0 { continue }
+                    let rise=4.0*p*(1.0-p)*(10.0+16.0*rnd(key,190+k))*power
+                    let pos=impact+sign*(rnd(key,196+k)*76.0-28.0)*p*size
+                    bead(c,mut buf,pos,h-waterline(pos,w,t,size)-rise,(0.8+1.4*rnd(key,202+k))*size,1.2,0,opacity)
+                }
+            }
+        }
+    }
+    if t<=0.7 { return }
+    for i in 0..c.w.to_u64() {
+        let x=(i.to_f32()+0.5)/s
+        let depth=waterline(x,w,t,size)
+        for j in 0..count {
+            let d=std.f32.abs(x-hits[3*j])
+            if d>80.0 { continue }
+            let a=hits[3*j+1]
+            depth=depth+hits[3*j+2]*std.f32.exp(-6.0*a)*(12.0*std.f32.exp(-sq((d-4.0-100.0*a)/3.0))-6.0*std.f32.exp(-sq(d/5.0))+8.0*std.f32.exp(-sq((a-0.11)/0.06)-sq(d/3.0)))
+        }
+        let y=((h-depth)*s).to_i32()
+        while y<c.h {
+            let v=(y.to_f32()+0.5)/s-h+depth
+            let shade=0.29+0.67*unit(v/8.0)
+            let gloss=(0.36+0.22*std.f32.sin(0.18*x-3.0*t))*std.f32.exp(-sq((v-0.92)*1.7))
+            dot(c,mut buf,i.to_i32(),y,blend(blend(0xff1c2e,0x740013,shade),0xffae9c,gloss),opacity*unit(v*s+0.5)*(0.28+0.59*shade))
+            y=y+1
+        }
+    }
+}
+
+@export("lb_paint")
+pub fn paint(mut buf: [u32], dims: [i32], colors: [u32], seed: u32, t: f32, voice: f32, fade: f32) -> u64 {
+    if dims.len()!=6 || colors.len()!=3 || !(t>=0.0 && t<=126.0 && fade>=0.0 && fade<=1.0 && voice>=0.0 && voice<=1.0) { return 0 }
+    let w=dims[0]
+    let h=dims[1]
+    let b=dims[2]
+    let base=dims[3]
+    if w<48 || h<48 || w>32768 || h>32768 || b<1 || b>w/3 || base<b || base>h || dims[4]<1 || dims[4]>2 { return 0 }
+    if buf.len()!=(w*(b+h-base)+2*b*(base-b)).to_u64() { return 0 }
+    let c=Canvas { w:w,h:h,band:b,base:base,scale:dims[4].to_f32(),flow:dims[5]!=0 }
+    for pixel in mut buf { pixel=0 }
+    if fade<1.0 {
+        if c.flow { flow(c,mut buf,seed,t,voice,(1.0-ease(fade))*ease(t/0.12)) }
+        else { dust(c,mut buf,colors,t,voice,fade) }
+    }
+    1
+}

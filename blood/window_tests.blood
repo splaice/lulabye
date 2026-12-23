@@ -1,0 +1,16 @@
+namespace lulabye
+
+test "window resets padding and uses the preceding sample" {
+    let weights: [f32; 400] = [0.5; 400]
+    let frame: [f32; 512] = [9.0; 512]
+    window([1.0, 0.0, 2.0], 0, weights, mut frame)
+    assert frame[199] == 0.0
+    assert frame[200] == 0.5
+    assert frame[201] == -0.485
+    assert frame[202] == 1.0
+    assert frame[203] == 0.0
+    assert frame[511] == 0.0
+    window([1.0, 0.0], 201, weights, mut frame)
+    assert frame[0] == -0.485
+    assert frame[202] == 0.0
+}

@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if (( EUID == 0 )); then echo "Run lulabye setup as your desktop user." >&2; exit 1; fi
+bin=$(dirname "$(realpath "$0")")
+lulabye="$bin/lulabye"
+for tool in omarchy pw-record wtype hyprctl ffmpeg; do command -v "$tool" >/dev/null; done
+if [[ ! "$(command -v omarchy-dictation-lulabye)" -ef "$lulabye" ]]; then
+  echo "Another LulaBye adapter is ahead of $bin on PATH." >&2
+  exit 1
+fi
+previous=$(omarchy default dictation 2>/dev/null || true)
+"$lulabye" prepare-ctc NPU
+"$lulabye" doctor
+sample=$(mktemp --suffix=.wav)
+trap 'rm -f "$sample"' EXIT
+ffmpeg -loglevel error -y -i /usr/share/sounds/alsa/Front_Center.wav -ac 1 -ar 16000 "$sample"
+result=$(LULABYE_CHECK_BUDGET=1 "$lulabye" file "$sample" --raw)
+[[ ${result,,} =~ front[[:space:]]+cent(er|re) ]] || { echo "Speech check failed: $result" >&2; exit 1; }
+echo "Speech check passed: $result"
+hyprctl configerrors >/dev/null
+omarchy dictation use lulabye >/dev/null
+validate() {
+  hyprctl reload >/dev/null || return 1
+  local errors binds
+  for attempt in {1..15}; do
+    sleep .1
+    errors=$(hyprctl configerrors) || continue
+    [[ -z "${errors//[[:space:]]/}" || "$errors" == '[]' ]] || continue
+    binds=$(hyprctl binds) || continue
+    if grep -Eiq '^[[:space:]]*(description:.*(toggle dictation|dictation.*toggle|start dictation)|arg:.*omarchy-dictation (toggle|start))' <<<"$binds"; then return 0; fi
+  done
+  return 1
+}
+if ! validate; then
+  echo 'Unable to validate Omarchy dictation shortcuts.' >&2
+  if [[ -n "$previous" && "$previous" != lulabye ]]; then
+    omarchy dictation use "$previous" >/dev/null
+    hyprctl reload
+  fi
+  hyprctl configerrors >&2
+  exit 1
+fi
+echo 'LulaBye is ready. Hold Right Alt or toggle with Alt+Space.'

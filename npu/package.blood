@@ -1,0 +1,8 @@
+Package {
+    name: "npu"
+    deps: [Dep { name: "toml", source: .Blood }]
+    ffi: Ffi {
+        symbols: ["ze*","@indirect","memcpy","access","close","getrusage","logf","lseek","mallopt","mmap","munmap","open","read","sf_close","sf_open","sf_readf_float","write"]
+        linux: Link { libs: ["ze_loader","m","sndfile"] }
+    }
+}

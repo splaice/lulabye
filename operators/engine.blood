@@ -1,0 +1,67 @@
+namespace operators
+
+// Keep just three rows of the first convolution. Row 2 of each strip
+// becomes the top halo of the next strip. Initially the halo is zero.
+fn subsample(data: [f32], p: [f32], rows: u64, mut scratch: [f32], mut x: [f32]) -> bool {
+    let frames: [f32;64000] = [0.0;64000]
+    for t in 0..(4*rows) {
+        for c in 0..80 { frames[t*80+c]=data[c*800+t] }
+    }
+    let strip: [f32;21120] = [0.0;21120]
+    let tile: [f32;31680] = [0.0;31680]
+    let second: [f32;3520] = [0.0;3520]
+    for t in 0..rows {
+        if t>0 {
+            for j in 0..7040 { strip[j]=strip[14080+j] }
+        }
+        for i in 0..4 {
+            let start=7040+i*3520
+            if patches(frames,1,t*80+i*20,mut tile[0..180])==0 ||
+               tiled5(tile[0..180],p[0..1584],9,176,mut strip[start..start+3520])==0 { return false }
+        }
+        for j in 7040..21120 {
+            let a=strip[j]+p[1584+j%176]
+            strip[j]=if a>0.0 { a } else { 0.0 }
+        }
+        if patches(strip,176,0,mut tile)==0 ||
+           tiled5(tile,p[1760..280544],1584,176,mut second)==0 { return false }
+        // Flatten frequency inside channel as in the ONNX transpose.
+        for f in 0..20 {
+            for c in 0..176 {
+                let a=second[f*176+c]+p[280544+c]
+                scratch[t*3520+c*20+f]=if a>0.0 { a } else { 0.0 }
+            }
+        }
+    }
+    if tiled5(scratch[0..rows*3520],p[280720..900240],3520,176,mut x)==0 { return false }
+    for i in 0..rows*176 { x[i]=(x[i]+p[900240+i%176])*13.2664995 }
+    true
+}
+
+// The classifier returns logits for greedy CTC. LogSoftmax preserves argmax.
+pub fn infer_cpu(data: [f32], frames: u64, weights: [f32], mut scratch: [f32], mut scores: [f32]) -> u64 {
+    if frames<2 || frames>800 || data.len()!=64000 || weights.len()!=13218801 ||
+       scratch.len()!=704000 || scores.len()!=205000 { return 0 }
+    let x: [f32;35200]=[0.0;35200]
+    let valid=(frames+3)/4
+    // Padding is masked before attention and depthwise convolution.
+    let rows=((valid+19)/20)*20
+    if !subsample(data,weights[12136960..13037376],rows,mut scratch,mut x) { return 0 }
+    for layer in 0..16 {
+        let base=70400+layer*754160
+        if block_rows(mut x[0..rows*176],weights[base..base+754160],weights[0..70400],valid)==0 { return 0 }
+    }
+    for row in 0..valid {
+        for id in 0..1025 {
+            let sum=std.simd.f32x8.splat(0.0)
+            let start=13037376+id*176
+            for j in 0..22 {
+                let a=std.simd.f32x8.load_slice(x,row*176+j*8)
+                let b=std.simd.f32x8.load_slice(weights,start+j*8)
+                sum=std.simd.f32x8.fma(a,b,sum)
+            }
+            scores[row*1025+id]=std.simd.f32x8.reduce_add(sum)+weights[13217776+id]
+        }
+    }
+    valid
+}

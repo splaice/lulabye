@@ -1,0 +1,28 @@
+namespace lulabye
+
+test "mel power transforms a single column and ignores unused slots" {
+    provide { Libm } {
+        let data: [f32; 6] = [99.0; 6]
+        assert mel([0.0,2.0,6.0], [0.0,1.0,2.0,3.0], [0,2,3], [1,2,0,999], [0.5,0.5,1.0,9.0], 1, mut data) == 1
+        assert data[1] > 1.38629 && data[1] < 1.38630
+        assert data[4] > -16.636 && data[4] < -16.635
+        assert data[0] == 99.0 && data[2] == 99.0 && data[3] == 99.0 && data[5] == 99.0
+    }
+}
+
+test "invalid mel tables fail without trapping" {
+    provide { Libm } {
+        let x: [f32; 1] = [0.0]
+        assert mel([1.0], [0.0,1.0,2.0], [0,1], [1], [1.0], 0, mut x) == 0
+        assert mel([1.0], [0.0,1.0,2.0], [0,2], [0], [1.0], 0, mut x) == 0
+        assert mel([1.0], [0.0,1.0,2.0], [0,1], [0], [1.0], 1, mut x) == 0
+    }
+}
+
+test "empty bands use the floor even when the spectrum is nonzero" {
+    provide { Libm } {
+        let data: [f32; 1] = [0.0]
+        assert mel([2.0], [0.0,1.0,2.0], [0,0], [], [], 0, mut data) == 1
+        assert data[0] > -16.636 && data[0] < -16.635
+    }
+}

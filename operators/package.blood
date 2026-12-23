@@ -1,0 +1,4 @@
+Package {
+    name: "operators"
+    ffi: Ffi { symbols: ["lb_pack", "lb_linear", "lb_mvn", "lb_softmax", "lb_activate", "lb_residual", "lb_depthwise", "lb_block", "lb_engine", "lb_stage"] }
+}

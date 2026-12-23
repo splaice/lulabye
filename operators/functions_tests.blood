@@ -1,0 +1,12 @@
+namespace operators
+test "activation, residual, normalization, depthwise boundary" {
+    let x: [f32;2] = [1000.0,1000.0]
+    assert softmax(mut x)==1 && x[0]==0.5 && x[1]==0.5
+    assert residual(mut x,[-1.0,-1.0],0.5)==1
+    assert activate(mut x)==1 && x[0]==0.0
+    let a: [f32;176]=[1.0;176]
+    let w: [f32;5456]=[1.0;5456]
+    let y: [f32;176]=[0.0;176]
+    assert depthwise(a,w,a,mut y)==1 && y[175]==2.0
+    assert depthwise(a,w,x,mut y)==0
+}

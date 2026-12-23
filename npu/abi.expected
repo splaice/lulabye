@@ -1,0 +1,37 @@
+sizeof(ze_init_driver_type_desc_t) 24
+offsetof(ze_init_driver_type_desc_t, flags) 16
+ZE_INIT_DRIVER_TYPE_FLAG_NPU 2
+ZE_STRUCTURE_TYPE_INIT_DRIVER_TYPE_DESC 131105
+sizeof(ze_driver_extension_properties_t) 260
+offsetof(ze_driver_extension_properties_t, version) 256
+sizeof(ze_context_desc_t) 24
+ZE_STRUCTURE_TYPE_CONTEXT_DESC 13
+sizeof(ze_graph_desc_2_t) 56
+offsetof(ze_graph_desc_2_t, inputSize) 24
+offsetof(ze_graph_desc_2_t, flags) 48
+ZE_STRUCTURE_TYPE_GRAPH_DESC_2 14
+sizeof(ze_graph_properties_2_t) 24
+offsetof(ze_graph_properties_2_t, numGraphArgs) 16
+ZE_STRUCTURE_TYPE_GRAPH_PROPERTIES_2 16
+sizeof(ze_graph_argument_properties_t) 312
+offsetof(ze_graph_argument_properties_t, type) 272
+offsetof(ze_graph_argument_properties_t, dims) 276
+offsetof(ze_graph_argument_properties_t, devicePrecision) 304
+offsetof(ze_graph_argument_properties_t, deviceLayout) 308
+sizeof(ze_host_mem_alloc_desc_t) 24
+ZE_STRUCTURE_TYPE_HOST_MEM_ALLOC_DESC 22
+sizeof(ze_command_queue_group_properties_t) 40
+ZE_STRUCTURE_TYPE_COMMAND_QUEUE_GROUP_PROPERTIES 6
+sizeof(ze_command_queue_desc_t) 40
+offsetof(ze_command_queue_desc_t, mode) 28
+ZE_STRUCTURE_TYPE_COMMAND_QUEUE_DESC 14
+ZE_COMMAND_QUEUE_MODE_SYNCHRONOUS 1
+sizeof(ze_command_list_desc_t) 24
+ZE_STRUCTURE_TYPE_COMMAND_LIST_DESC 15
+offsetof(ze_graph_dditable_ext_t, pfnCreate2) / 8 16
+offsetof(ze_graph_dditable_ext_t, pfnDestroy) / 8 1
+offsetof(ze_graph_dditable_ext_t, pfnGetProperties2) / 8 21
+offsetof(ze_graph_dditable_ext_t, pfnGetArgumentProperties) / 8 3
+offsetof(ze_graph_dditable_ext_t, pfnGraphInitialize) / 8 22
+offsetof(ze_graph_dditable_ext_t, pfnSetArgumentValue) / 8 4
+offsetof(ze_graph_dditable_ext_t, pfnAppendGraphExecute) / 8 6

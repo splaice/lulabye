@@ -1,0 +1,47 @@
+namespace lulabye
+
+@export("lb_normalize")
+pub fn normalize(mut data: [f32], stride: u64, count: u64) -> u64 {
+    normalize_floor(mut data,stride,count,0.0)
+}
+
+// A positive floor limits the gain on bands dominated by stationary noise.
+fn normalize_floor(mut data: [f32], stride: u64, count: u64, floor: f64) -> u64 {
+    let len = data.len()
+    if stride == 0 || len == 0 || len % stride != 0 || count < 2 || count > stride {
+        return 0
+    }
+    let rows = len / stride
+    let r: u64 = 0
+    while r < rows {
+        let base = r * stride
+        let sum: f64 = 0.0
+        let i: u64 = 0
+        while i < count {
+            sum = sum + data[base + i].to_f64()
+            i = i + 1
+        }
+        let mean: f64 = sum / count.to_f64()
+        let sq: f64 = 0.0
+        i = 0
+        while i < count {
+            let d: f64 = data[base + i].to_f64() - mean
+            sq = sq + d * d
+            i = i + 1
+        }
+        let scale: f64 = std.f64.sqrt(sq / (count - 1).to_f64()) + 0.00001
+        if scale < floor { scale = floor }
+        i = 0
+        while i < count {
+            let v: f64 = (data[base + i].to_f64() - mean) / scale
+            data[base + i] = v.to_f32()
+            i = i + 1
+        }
+        while i < stride {
+            data[base + i] = 0.0
+            i = i + 1
+        }
+        r = r + 1
+    }
+    1
+}

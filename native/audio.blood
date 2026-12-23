@@ -1,0 +1,30 @@
+namespace lulabye
+
+// The reference also accepts compressed, float and extensible containers.
+// SF_INFO on x86-64 starts with int64 frames and two int32 fields.
+extern service AudioFile {
+    fn open(path: std.ffi.CStr, mode: i32, @ptr mut info: [u64]) -> u64 = "sf_open"
+    fn read(file: u64, @ptr mut audio: [f32], frames: u64) -> i64 = "sf_readf_float"
+    fn close(file: u64) -> i32 = "sf_close"
+}
+
+fn read_audio(path: str, mut len: [u64]) -> Vec<f32> needs { AudioFile, Files, std.mem.Arena } {
+    let bytes = read_file(path,16777216)
+    // At least one byte per integer PCM sample. Compressed files can
+    // expand beyond that bound, so resize again from verified metadata.
+    let cap = if bytes.len() < 1920000 { bytes.len() } else { 1920000 }
+    let audio = Vec.filled(cap,0.0f32)
+    let decoded = wav(bytes,mut audio)
+    if decoded != 0 { len[0] = decoded; return move audio }
+    let info: [u64;4] = [0;4]
+    let file = AudioFile.open(path_c(path),16,mut info)
+    if file == 0 { return [] }
+    defer { AudioFile.close(file) }
+    let frames = info[0]
+    if frames == 0 || frames > 1920000 ||
+        (info[1] & 0xffffffff) != 16000 || (info[1] >> 32) != 1 { return [] }
+    if frames > audio.len() { audio = Vec.filled(frames,0.0f32) }
+    if AudioFile.read(file,mut audio,frames) != frames.to_i64() { return [] }
+    len[0] = frames
+    move audio
+}

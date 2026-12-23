@@ -1,0 +1,16 @@
+namespace lulabye
+
+test "batch matches scalar edges, interior, pre-emphasis and zero fill" {
+    let audio: [f32; 1227] = [0.0; 1227]
+    for i in 0..1227 { audio[i] = (i % 97).to_f32() / 97.0 }
+    let weights: [f32; 400] = [0.0; 400]
+    for i in 0..400 { weights[i] = i.to_f32() / 400.0 }
+    let batch: [f32; 4096] = [99.0; 4096]
+    let single: [f32; 512] = [0.0; 512]
+    assert window8(audio, 0, weights, mut batch) == 1
+    for t in 0..8 {
+        window(audio, t * 160, weights, mut single)
+        for i in 0..512 { assert batch[t * 512 + i] == single[i] }
+    }
+    assert window8(audio, 0, weights, mut single) == 0
+}

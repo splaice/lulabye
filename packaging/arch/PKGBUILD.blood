@@ -1,0 +1,38 @@
+# Local prebuilt worker archive, assembled by just package-blood.
+pkgname=lulabye
+pkgver=0.1.0
+pkgrel=10
+pkgdesc='Blood offline English dictation for Omarchy with direct Intel NPU inference'
+arch=(x86_64)
+license=('LicenseRef-LulaBye-Local' 'LicenseRef-NVIDIA-NGC' 'Apache-2.0')
+depends=(omarchy glibc libgcc json-c intel-npu-driver level-zero-loader
+         libsndfile wayland pipewire-audio wl-clipboard wtype libnotify bash coreutils
+         grep ffmpeg alsa-utils)
+options=('!debug' '!lto' '!strip')
+source=("worker.tar")
+sha256sums=('@snapshot@')
+
+check() {
+  cd "$srcdir/worker"
+  sha256sum -c model.sha256
+  bash -n omarchy-install-dictation-lulabye
+  ./lulabye --help
+}
+
+package() {
+  cd "$srcdir/worker"
+  local bin="$pkgdir/usr/bin" lib="$pkgdir/usr/lib/lulabye" data="$pkgdir/usr/share/lulabye"
+  local notices="$pkgdir/usr/share/licenses/$pkgname"
+  install -dm755 "$bin" "$lib" "$data/ctc" "$notices"
+  install -m755 lulabye lulabye-dust "$lib/"
+  install -m755 omarchy-install-dictation-lulabye "$bin/"
+  ln -s ../lib/lulabye/lulabye "$bin/lulabye"
+  ln -s lulabye "$bin/omarchy-dictation-lulabye"
+  install -m644 vocabulary.toml model.sha256 "$data/"
+  install -m644 ctc/NPU.blob ctc/tokens.txt "$data/ctc/"
+  ln -s ../../share/lulabye/ctc "$lib/ctc"
+  ln -s ../../share/lulabye/vocabulary.toml "$lib/vocabulary.toml"
+  touch "$lib/packaged"
+  install -Dm644 71-lulabye-npu.rules "$pkgdir/usr/lib/udev/rules.d/71-lulabye-npu.rules"
+  install -m644 NOTICE BLOOD-LICENSE THIRD-PARTY-NOTICES.md "$notices/"
+}

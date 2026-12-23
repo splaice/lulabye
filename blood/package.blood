@@ -1,0 +1,4 @@
+Package {
+    name: "lulabye"
+    ffi: Ffi { symbols: ["lb_best", "lb_collapse", "lb_cut", "lb_window", "lb_assemble", "lb_cleanup", "lb_normalize", "lb_filterbank", "lb_mel", "lb_mel8", "lb_window8", "lb_twiddles", "lb_fft8", "lb_wav", "lb_fused", "logf"] }
+}

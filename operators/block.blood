@@ -1,0 +1,98 @@
+namespace operators
+
+// A packed layer has 754160 floats, in the order emitted by cpu/pack.py.
+fn norm(x: [f32], params: [f32], mut y: [f32]) -> bool {
+    if mvn(x,mut y)==0 { return false }
+    for row in 0..(x.len()/176) {
+        for j in 0..22 {
+            let c = j*8
+            let at = row*176+c
+            let a = std.simd.f32x8.load_slice(y,at)
+            let scale = std.simd.f32x8.load_slice(params,c)
+            let bias = std.simd.f32x8.load_slice(params,176+c)
+            std.simd.f32x8.store_slice(std.simd.f32x8.add(std.simd.f32x8.mul(a,scale),bias),mut y,at)
+        }
+    }
+    true
+}
+
+fn projection(x: [f32], params: [f32], k: u64, n: u64, mut y: [f32]) -> bool {
+    if k==0 || n==0 || n%8!=0 || x.len()%(5*k)!=0 || x.len()>200*k ||
+       y.len()!=x.len()/k*n || params.len()!=k*n+n { return false }
+    if n==352 && k==176 {
+        if tiled5(x,params[0..61952],176,352,mut y)==0 { return false }
+    } else if linear(x,params[0..k*n],k,n,mut y)==0 { return false }
+    for row in 0..(y.len()/n) {
+        for j in 0..(n/8) {
+            let at = row*n+j*8
+            let a = std.simd.f32x8.load_slice(y,at)
+            let bias = std.simd.f32x8.load_slice(params,k*n+j*8)
+            std.simd.f32x8.store_slice(std.simd.f32x8.add(a,bias),mut y,at)
+        }
+    }
+    true
+}
+
+fn feedforward(mut x: [f32], params: [f32]) -> bool {
+    let z: [f32;35200]=[0.0;35200]
+    let hidden: [f32;140800]=[0.0;140800]
+    let m = x.len()
+    norm(x,params[0..352],mut z[0..m]) &&
+    projection(z[0..m],params[352..124960],176,704,mut hidden[0..4*m]) &&
+    activate(mut hidden[0..4*m])==1 &&
+    projection(hidden[0..4*m],params[124960..249040],704,176,mut z[0..m]) &&
+    residual(mut x,z[0..m],0.5)==1
+}
+
+fn attend(mut x: [f32], p: [f32], positions: [f32], valid: u64) -> bool {
+    let z: [f32;35200]=[0.0;35200]
+    let q: [f32;35200]=[0.0;35200]
+    let k: [f32;35200]=[0.0;35200]
+    let v: [f32;35200]=[0.0;35200]
+    let pos: [f32;70400]=[0.0;70400]
+    let m = x.len()
+    // Relative keys range from 200-valid through 198+valid inclusive.
+    // Align both bounds outwards to the five-row projection tile.
+    let lo = ((200-valid)/5)*5*176
+    let hi = ((199+valid+4)/5)*5*176
+    norm(x,p[249040..249392],mut z[0..m]) &&
+    projection(z[0..m],p[249392..280544],176,176,mut q[0..m]) &&
+    projection(z[0..m],p[280544..311696],176,176,mut k[0..m]) &&
+    projection(z[0..m],p[311696..342848],176,176,mut v[0..m]) &&
+    tiled5(positions[lo..hi],p[342848..373824],176,176,mut pos[lo..hi])==1 &&
+    attention(q,k,v,pos[0..70224],p[373824..374000],p[374000..374176],valid,mut z)==1 &&
+    projection(z[0..m],p[374176..405328],176,176,mut q[0..m]) &&
+    residual(mut x,q[0..m],1.0)==1
+}
+
+fn convolution(mut x: [f32], p: [f32], valid: u64) -> bool {
+    let z: [f32;35200]=[0.0;35200]
+    let gate: [f32;70400]=[0.0;70400]
+    let filtered: [f32;35200]=[0.0;35200]
+    let m = x.len()
+    if !norm(x,p[405328..405680],mut z[0..m]) ||
+       !projection(z[0..m],p[405680..467984],176,352,mut gate[0..2*m]) { return false }
+    for i in 0..m {
+        let j=(i/176)*352+i%176
+        z[i]=if i<valid*176 { gate[j]/(1.0+std.f32.exp(0.0-gate[j+176])) } else { 0.0 }
+    }
+    depthwise(z[0..m],p[467984..473440],p[473440..473616],mut filtered[0..m])==1 &&
+    activate(mut filtered[0..m])==1 &&
+    projection(filtered[0..m],p[473616..504768],176,176,mut z[0..m]) &&
+    residual(mut x,z[0..m],1.0)==1
+}
+
+pub fn block(mut x: [f32], p: [f32], positions: [f32], valid: u64) -> u64 {
+    if x.len()!=35200 || p.len()!=754160 || positions.len()!=70400 || valid==0 || valid>200 { return 0 }
+    block_rows(mut x,p,positions,valid)
+}
+
+// Internal path also accepts whole 20-row tiles covering all valid frames.
+fn block_rows(mut x: [f32], p: [f32], positions: [f32], valid: u64) -> u64 {
+    let y: [f32;35200]=[0.0;35200]
+    if !feedforward(mut x,p[0..249040]) || !attend(mut x,p,positions,valid) ||
+       !convolution(mut x,p,valid) || !feedforward(mut x,p[504768..753808]) ||
+       !norm(x,p[753808..754160],mut y[0..x.len()]) { return 0 }
+    for i in 0..x.len() { x[i]=y[i] }
+    1
+}

@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Isolate every pacman write, hook and cache in a disposable directory.
+set -euo pipefail
+here=$(dirname "$(realpath "$0")")
+package=$(realpath "$1")
+rollback=
+if [[ $# -gt 1 ]]; then rollback=$(realpath "$2"); fi
+sandbox=$(mktemp -d)
+trap 'rm -rf "$sandbox"' EXIT
+root="$sandbox/root"
+mkdir -p "$root/var/lib/pacman" "$root/var/log" "$root/var/cache/pacman/pkg" "$root/etc" "$sandbox/home"
+cp -r /var/lib/pacman/local "$root/var/lib/pacman/"
+printf '[options]\nArchitecture = auto\nLocalFileSigLevel = Optional\n' >"$sandbox/pacman.conf"
+pm=(fakeroot pacman --config "$sandbox/pacman.conf" --root "$root" --dbpath "$root/var/lib/pacman" --logfile "$root/var/log/pacman.log" --cachedir "$root/var/cache/pacman/pkg" --noconfirm)
+if [[ -n $rollback ]]; then "${pm[@]}" -U "$rollback"; fi
+"${pm[@]}" -U "$package"
+"${pm[@]}" -Qk lulabye
+export HOME="$sandbox/home" XDG_CACHE_HOME="$sandbox/home/cache" XDG_CONFIG_HOME="$sandbox/home/config" XDG_RUNTIME_DIR="$sandbox/home" PATH="$root/usr/bin:$PATH"
+unset LD_LIBRARY_PATH LULABYE_CONFIG
+cd "$HOME"
+test "$(command -v lulabye)" = "$root/usr/bin/lulabye"
+[[ $(command -v omarchy-dictation-lulabye) -ef "$root/usr/bin/lulabye" ]]
+test -x "$root/usr/lib/lulabye/lulabye-dust"
+(cd "$root/usr/share/lulabye" && sha256sum -c model.sha256)
+bash "$here/check-desktop" "$root"
+lulabye --help
+lulabye prepare-ctc NPU
+ffmpeg -loglevel error -i /usr/share/sounds/alsa/Front_Center.wav -ar 16000 -ac 1 sample.wav
+if lulabye file sample.wav --device CTC-CPU; then exit 1; fi
+text=$(lulabye file sample.wav)
+echo "$text"
+[[ ${text,,} =~ front[[:space:]]+cent(er|re) ]]
+mkdir -p "$XDG_CONFIG_HOME/lulabye"
+printf '[replacements]\n"front centre" = "Installed"\n"front center" = "Installed"\n' > "$XDG_CONFIG_HOME/lulabye/vocabulary.toml"
+[[ $(lulabye file sample.wav) == Installed. ]]
+# Reinstall the same release to exercise pacman replacement without touching the host.
+"${pm[@]}" -U "$package"
+"${pm[@]}" -Qk lulabye
+lulabye doctor
+omarchy dictation use lulabye
+omarchy dictation stop
+[[ $(omarchy default dictation) == lulabye ]]
+if [[ -n $rollback ]]; then
+  "${pm[@]}" -U "$rollback"
+  "${pm[@]}" -Qk lulabye
+  lulabye prepare-ctc NPU
+  lulabye doctor
+  [[ $(lulabye file sample.wav) == Installed. ]]
+  echo "Rollback passed with the previous release’s native model and user vocabulary"
+fi
+"${pm[@]}" -R lulabye
+test ! -e "$root/usr/bin/lulabye"
+test ! -L "$root/usr/bin/omarchy-dictation-lulabye"
+test -s "$XDG_CONFIG_HOME/lulabye/vocabulary.toml"
+echo 'Package install, NPU inference, vocabulary, reinstall, Omarchy routing and removal passed.'

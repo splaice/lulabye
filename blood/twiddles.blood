@@ -1,0 +1,16 @@
+namespace lulabye
+
+// Negative exponential for the unscaled forward transform.
+// Exact axes avoid leaking energy through cos(pi/2) and sin(pi).
+@export("lb_twiddles")
+pub fn twiddles(mut table: [f32]) -> u64 {
+    if table.len() != 514 { return 0 }
+    for k in 0..257 {
+        let angle = k.to_f64() * std.f64.PI / 256.0
+        table[2*k] = std.f64.cos(angle).to_f32()
+        table[2*k+1] = -std.f64.sin(angle).to_f32()
+    }
+    table[256] = 0.0
+    table[513] = 0.0
+    1
+}

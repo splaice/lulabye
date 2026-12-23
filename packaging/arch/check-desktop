@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Validate the NPU-only deployment using only installed assets and public audio.
+set -euo pipefail
+root=${1:-}
+if [[ -z $root ]]; then
+  test "$(pacman -Q lulabye)" = "lulabye 0.1.0-10"
+  pacman -Qk lulabye
+fi
+bin="$root/usr/bin/lulabye"
+lib="$root/usr/lib/lulabye"
+data="$root/usr/share/lulabye"
+test "$root/usr/bin/omarchy-dictation-lulabye" -ef "$bin"
+test ! -e "$lib/lulabye-native"
+test ! -e "$data/ctc/model.onnx"
+test -z "$(find "$lib" "$data" -iname '*openvino*' -print -quit)"
+(cd "$data" && sha256sum -c model.sha256)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+unset LD_LIBRARY_PATH LULABYE_CONFIG
+export XDG_CACHE_HOME="$work/cache" XDG_CONFIG_HOME="$work/config"
+ldd "$bin" >"$work/deps"
+ldd "$lib/lulabye-dust" >>"$work/deps"
+if grep -Ei 'openvino|not found' "$work/deps"; then exit 1; fi
+"$bin" doctor
+if "$bin" prepare-ctc CPU || "$bin" doctor --device CTC-CPU; then exit 1; fi
+ffmpeg -loglevel error -stream_loop -1 -i /usr/share/sounds/alsa/Front_Center.wav -ar 16000 -ac 1 -t 120 "$work/sample.wav"
+LD_DEBUG=libs LULABYE_CHECK_BUDGET=1 "$bin" file "$work/sample.wav" --raw > "$work/direct" 2>"$work/libs"
+grep -Eiq 'front cent(er|re)' "$work/direct"
+grep -F 'Peak RSS' "$work/libs"
+grep -E 'calling init: .*libze_intel_npu' "$work/libs"
+if grep -Ei 'calling init: .*openvino' "$work/libs"; then exit 1; fi
+test ! -d "$XDG_CACHE_HOME/lulabye"
+echo 'NPU-only worker passed on two minutes of public audio with an empty cache.'

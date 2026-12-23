@@ -1,0 +1,20 @@
+namespace operators
+
+test "projection tiles, zero variance, no allocation and shape rejection" {
+    let x: [f32;704] = [1.0;704]
+    let w: [f32;30976] = [0.0;30976]
+    let y: [f32;704] = [0.0;704]
+    for i in 0..176 { w[i*176+i] = i.to_f32() }
+    let packed: [f32;30976] = [0.0;30976]
+    assert pack(w,176,176,mut packed) == 1
+    let before = std.perf.heap_allocs()
+    let ok = linear(x,packed,176,176,mut y)
+    let used = std.perf.heap_allocs()-before
+    assert ok == 1 && used == 0
+    for i in 0..704 { assert y[i] == (i%176).to_f32() }
+    assert linear(x,w,704,704,mut y) == 0
+    assert linear(x,w[0..30975],176,176,mut y) == 0
+    assert mvn(x,mut y) == 1
+    for i in 0..704 { assert y[i] == 0.0 }
+    assert mvn(x[0..703],mut y) == 0
+}

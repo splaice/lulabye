@@ -1,0 +1,46 @@
+namespace lulabye
+
+// The OpenVINO cache has 136 bytes of metadata. The local compiler writes
+// only a little-endian native size and LBNPU. Both keep the native ELF first.
+fn native_length(blob: u64, size: u64) -> u64 needs { Inference } {
+    if size < 200 || size > 134217728 { return 0 }
+    let magic: [u8;4] = [0;4]
+    let tail: [u8;13] = [0;13]
+    Inference.read_bytes(mut magic,blob,4)
+    Inference.read_bytes(mut tail,blob+size-13,13)
+    if magic[0] != 127 || magic[1] != 69 || magic[2] != 76 || magic[3] != 70 { return 0 }
+    let local = tail[8] == 76 && tail[9] == 66
+    if !local && (tail[8] != 79 || tail[9] != 86) { return 0 }
+    if tail[10] != 78 || tail[11] != 80 || tail[12] != 85 { return 0 }
+    let length = if local { size-13 } else { size-136 }
+    let left = length
+    for i in 0..8 {
+        if tail[i].to_u64() != left%256 { return 0 }
+        left = left/256
+    }
+    length
+}
+
+fn load_request(blob: u64, size: u64) -> [u64;7] needs { Inference } {
+    let r: [u64;7] = [0;7]
+    let length = native_length(blob,size)
+    if length == 0 { return r }
+    if !open_graph(blob,length,mut r) {
+        close_request(r)
+        return [0;7]
+    }
+    r
+}
+
+fn feed(req: [u64], data: [f32], count: u64) -> bool needs { Inference } {
+    if count < 2 || count > 800 || data.len() != 64000 { return false }
+    Inference.write_data(req[3],data,256000)
+    Inference.write_count(req[3]+256000,[count],8)
+    true
+}
+
+fn fetch(req: [u64], frames: u64, mut scores: [f32]) -> bool needs { Inference } {
+    if frames < 2 || frames > 800 || scores.len() != 205000 { return false }
+    Inference.read_data(mut scores,req[3]+256064,((frames+3)/4)*1025*4)
+    true
+}

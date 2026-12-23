@@ -1,0 +1,6 @@
+namespace lulabye
+
+// Use the same single-precision log as the reference before normalization.
+extern service Libm {
+    fn logf(x: f32) -> f32 = "logf"
+}

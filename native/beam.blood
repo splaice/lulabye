@@ -1,0 +1,103 @@
+namespace lulabye
+
+// Six token prefixes, each ending in either a blank or a label.
+// Merge paths before pruning. New extensions can only collide with a
+// carried prefix, since the shorter live prefixes are already unique.
+fn beam_decode(scores: [f32], rows: u64, mut out: [u32]) -> u64 {
+    if rows == 0 || rows > 200 || scores.len() < rows*1025 || out.len() < rows { return 0 }
+    let path: [u32;2400] = [0;2400]
+    let lens: [u64;12] = [0;12]
+    let blank: [f64;6] = [0.0;6]
+    let label: [f64;6] = [0.0;6]
+    blank[0] = 1.0
+    let active: u64 = 1
+    let bank: u64 = 0
+    for r in 0..rows {
+        let row = scores[r*1025..(r+1)*1025]
+        let top: [u64;6] = [0;6]
+        for i in 0..1024 {
+            if i < 6 || row[i] > row[top[5]] {
+                let j = if i < 6 { i } else { 5 }
+                while j > 0 && row[i] > row[top[j-1]] {
+                    top[j] = top[j-1]
+                    j = j-1
+                }
+                top[j] = i
+            }
+        }
+        let peak = if row[1024] > row[top[0]] { row[1024] } else { row[top[0]] }
+        let gap = std.f64.exp((row[1024]-peak).to_f64())
+        let parent: [u64;42] = [0;42]
+        let token: [u64;42] = [1024;42]
+        let b: [f64;42] = [0.0;42]
+        let l: [f64;42] = [0.0;42]
+        let total = active
+        for i in 0..active {
+            parent[i] = i
+            b[i] = (blank[i]+label[i])*gap
+            let len = lens[bank+i]
+            if len > 0 {
+                let last = path[(bank+i)*200+len-1].to_u64()
+                l[i] = label[i]*std.f64.exp((row[last]-peak).to_f64())
+            }
+        }
+        for k in 0..6 {
+            let id = top[k]
+            if row[id] < peak-12.0 { break }
+            let prob = std.f64.exp((row[id]-peak).to_f64())
+            for i in 0..active {
+                let len = lens[bank+i]
+                let start = (bank+i)*200
+                let same = len > 0 && path[start+len-1].to_u64() == id
+                let weight = if same { blank[i] } else { blank[i]+label[i] }
+                if weight > 0.0 {
+                    let dest = total
+                    for j in 0..active {
+                        let other = (bank+j)*200
+                        if lens[bank+j] == len+1 && path[other+len].to_u64() == id {
+                            let p: u64 = 0
+                            while p < len && path[start+p] == path[other+p] { p = p+1 }
+                            if p == len { dest = j }
+                        }
+                    }
+                    if dest == total {
+                        parent[dest] = i
+                        token[dest] = id
+                        total = total+1
+                    }
+                    l[dest] = l[dest]+prob*weight
+                }
+            }
+        }
+        let next = 6-bank
+        let scale: f64 = 0.0
+        active = 0
+        for rank in 0..6 {
+            let winner: u64 = 0
+            for i in 1..total {
+                if b[i]+l[i] > b[winner]+l[winner] { winner = i }
+            }
+            let mass = b[winner]+l[winner]
+            if mass <= 0.0 { break }
+            if rank == 0 { scale = mass }
+            blank[rank] = b[winner]/scale
+            label[rank] = l[winner]/scale
+            b[winner] = 0.0
+            l[winner] = 0.0
+            let from = bank+parent[winner]
+            let to = next+rank
+            let len = lens[from]
+            for p in 0..len { path[to*200+p] = path[from*200+p] }
+            if token[winner] != 1024 {
+                path[to*200+len] = token[winner].to_u32()
+                len = len+1
+            }
+            lens[to] = len
+            active = active+1
+        }
+        if active == 0 { return 0 }
+        bank = next
+    }
+    for p in 0..lens[bank] { out[p] = path[bank*200+p] }
+    lens[bank]
+}

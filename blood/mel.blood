@@ -1,0 +1,50 @@
+namespace lulabye
+
+@export("lb_mel")
+pub fn mel(power: [f32], edges: [f32], offsets: [u64], bins: [u32], weights: [f32], t: u64, mut data: [f32]) -> u64 needs { Libm } {
+    let edge_len = edges.len()
+    if edge_len < 3 {
+        return 0
+    }
+    let bands = edge_len - 2
+    if offsets.len() != bands + 1 || offsets[0] != 0 {
+        return 0
+    }
+    let data_len = data.len()
+    if data_len == 0 || data_len % bands != 0 {
+        return 0
+    }
+    let stride = data_len / bands
+    if t >= stride {
+        return 0
+    }
+    let bins_len = bins.len()
+    let weights_len = weights.len()
+    let power_len = power.len()
+
+    let b: u64 = 0
+    while b < bands {
+        let start = offsets[b]
+        let end = offsets[b + 1]
+        if end < start || end > bins_len || end > weights_len {
+            return 0
+        }
+        let width = edges[b + 2] - edges[b]
+        if width <= 0.0 {
+            return 0
+        }
+        let sum: f32 = 0.0
+        let i: u64 = start
+        while i < end {
+            let bin = bins[i].to_u64()
+            if bin >= power_len { return 0 }
+            let product = power[bin] * weights[i]
+            sum = sum + product
+            i = i + 1
+        }
+        let scaled = sum * 2.0 / width
+        data[b * stride + t] = Libm.logf(scaled + 0.000000059604644775390625)
+        b = b + 1
+    }
+    1
+}

@@ -1,0 +1,16 @@
+namespace lulabye
+
+test "cut prefers late ties and avoids short tails" {
+    let samples: [f32; 132000] = [1.0; 132000]
+    assert cut(samples) == 127520
+    assert cut(samples[0..128000]) == 128000
+    assert cut(samples[0..128001]) == 123521
+    for i in 99040..100000 { samples[i] = 0.0 }
+    assert cut(samples) == 99520
+}
+
+test "strict lower endpoint excludes a quieter earlier region" {
+    let samples: [f32; 132000] = [1.0; 132000]
+    for i in 95040..96000 { samples[i] = 0.0 }
+    assert cut(samples) == 95680
+}

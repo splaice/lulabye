@@ -1,0 +1,61 @@
+namespace lulabye
+
+priv fn le16(src: [u8], p: u64) -> u64 {
+    src[p].to_u64() + 256 * src[p+1].to_u64()
+}
+
+priv fn le32(src: [u8], p: u64) -> u64 {
+    le16(src, p) + 65536 * le16(src, p+2)
+}
+
+// Accept a complete RIFF file only. Validate all chunks before writing.
+@export("lb_wav")
+pub fn wav(src: [u8], mut audio: [f32]) -> u64 {
+    if src.len() < 44 || src.len() > 16777216 || le32(src, 0) != 0x46464952 ||
+        le32(src, 4) != src.len() - 8 || le32(src, 8) != 0x45564157 { return 0 }
+    let pos: u64 = 12
+    let width: u64 = 0
+    let start: u64 = 0
+    let count: u64 = 0
+    while pos < src.len() {
+        if src.len() - pos < 8 { return 0 }
+        let tag = le32(src, pos)
+        let size = le32(src, pos + 4)
+        pos = pos + 8
+        let padded = size + size % 2
+        if padded > src.len() - pos { return 0 }
+        if tag == 0x20746d66 {
+            if width != 0 || size < 16 || le16(src, pos) != 1 || le16(src, pos+2) != 1 ||
+                le32(src, pos+4) != 16000 { return 0 }
+            width = le16(src, pos+12)
+            if width < 1 || width > 4 || le16(src, pos+14) != 8*width ||
+                le32(src, pos+8) != 16000*width { return 0 }
+        } else if tag == 0x61746164 {
+            if start != 0 || width == 0 || size == 0 || size % width != 0 { return 0 }
+            start = pos
+            count = size / width
+        }
+        pos = pos + padded
+    }
+    if count == 0 || count > 1920000 || count > audio.len() { return 0 }
+    if width == 2 {
+        for i in 0..count {
+            let p = start + 2*i
+            let v = (le16(src, p) ^ 32768).to_i32() - 32768
+            audio[i] = v.to_f32() / 32768.0
+        }
+    } else {
+        for i in 0..count {
+            let p = start + width*i
+            if width == 1 {
+                audio[i] = (src[p].to_f32() - 128.0) / 128.0
+            } else {
+                let bits = if width == 3 { le16(src,p)*256 + src[p+2].to_u64()*16777216 }
+                    else { le32(src,p) }
+                let signed = if bits >= 2147483648 { bits.to_f64() - 4294967296.0 } else { bits.to_f64() }
+                audio[i] = (signed / 2147483648.0).to_f32()
+            }
+        }
+    }
+    count
+}

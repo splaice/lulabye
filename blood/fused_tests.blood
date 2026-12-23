@@ -1,0 +1,19 @@
+namespace lulabye
+
+test "fused uses stack scratch and validates before processing" {
+    provide { Libm } {
+        let data: [f32; 800] = [99.0; 800]
+        let audio: [f32; 1281] = [0.0; 1281]
+        let win: [f32; 400] = [1.0; 400]
+        let table: [f32; 514] = [0.0; 514]
+        assert twiddles(mut table) == 1
+        let heaps = std.perf.heap_allocs()
+        let copies = std.perf.buffer_copies()
+        let ok = fused(audio, win, table, [0.0,1.0,2.0], [0,1], [0], [1.0], mut data)
+        let dh = std.perf.heap_allocs() - heaps
+        let dc = std.perf.buffer_copies() - copies
+        assert dh == 0 && dc == 0 && ok == 1
+        assert data[15] < 0.0 && data[16] == 99.0
+        assert fused(audio, win, table, [0.0,1.0,2.0], [0,1], [257], [1.0], mut data) == 0
+    }
+}

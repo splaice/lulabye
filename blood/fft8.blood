@@ -1,0 +1,99 @@
+namespace lulabye
+
+@inline(always)
+priv fn reverse7(n: u64) -> u64 {
+    let r: u64 = 0
+    let i: u64 = 0
+    while i < 7 {
+        r = r * 2 + ((n >> i) & 1)
+        i = i + 1
+    }
+    r
+}
+
+@export("lb_fft8")
+pub fn fft8(frames: [f32], table: [f32], mut re: [f32], mut im: [f32], mut power: [f32]) -> u64 {
+    run_fft8(frames, table, true, mut re, mut im, mut power)
+}
+
+@inline(always)
+fn run_fft8(frames: [f32], table: [f32], diagnostic: bool, mut re: [f32], mut im: [f32], mut power: [f32]) -> u64 {
+    if frames.len() != 4096 || table.len() != 514 || (diagnostic && (re.len() != 2056 || im.len() != 2056)) || power.len() != 2056 {
+        return 0
+    }
+
+    let zr: [f32; 4096] = [0.0; 4096]
+    let zi: [f32; 4096] = [0.0; 4096]
+
+    // Fuse bit reversal and the first two stages. The four real inputs
+    // are a quarter-frame apart. Only DC, bin 1 and Nyquist are needed.
+    for block in 0..128 {
+        let n = reverse7(block) % 128
+        let base = block * 32
+        for lane in 0..8 {
+            let src = lane * 512 + n
+            let a = frames[src]
+            let b = frames[src + 128]
+            let c = frames[src + 256]
+            let d = frames[src + 384]
+            zr[base + lane] = (a + c) + (b + d)
+            zr[base + 8 + lane] = a - c
+            zi[base + 8 + lane] = d - b
+            zr[base + 16 + lane] = (a + c) - (b + d)
+        }
+    }
+
+    // A real transform is conjugate symmetric. Each butterfly writes
+    // bin j and the conjugate of bin half+j into bin half-j.
+    let length: u64 = 8
+    while length <= 512 {
+        let half = length / 2
+        let step = 512 / length
+        let group: u64 = 0
+        while group < 512 {
+            let j: u64 = 0
+            while j <= half / 2 {
+                let k = j * step
+                let wr = std.simd.f32x8.splat(table[2 * k])
+                let wi = std.simd.f32x8.splat(table[2 * k + 1])
+                let ia = (group + j) * 8
+                let ib = (group + j + half) * 8
+                let ar = std.simd.f32x8.load_slice(zr, ia)
+                let ai = std.simd.f32x8.load_slice(zi, ia)
+                let br = std.simd.f32x8.load_slice(zr, ib)
+                let bi = std.simd.f32x8.load_slice(zi, ib)
+                // Use the same rounding order for both components of the rotation.
+                // Multiply by wi first, then fuse the wr product with the sum.
+                let vr = std.simd.f32x8.fma(br, wr, std.simd.f32x8.neg(std.simd.f32x8.mul(bi, wi)))
+                let vi = std.simd.f32x8.fma(bi, wr, std.simd.f32x8.mul(br, wi))
+                let xr = std.simd.f32x8.add(ar, vr)
+                let xi = std.simd.f32x8.add(ai, vi)
+                let yr = std.simd.f32x8.sub(ar, vr)
+                let yi = std.simd.f32x8.sub(vi, ai)
+                let mirror = (group + half - j) * 8
+                std.simd.f32x8.store_slice(xr, mut zr, ia)
+                std.simd.f32x8.store_slice(xi, mut zi, ia)
+                std.simd.f32x8.store_slice(yr, mut zr, mirror)
+                std.simd.f32x8.store_slice(yi, mut zi, mirror)
+                j = j + 1
+            }
+            group = group + length
+        }
+        length = length * 2
+    }
+
+    let k: u64 = 0
+    while k <= 256 {
+        let xr = std.simd.f32x8.load_slice(zr, k * 8)
+        let xi = std.simd.f32x8.load_slice(zi, k * 8)
+        let out = k * 8
+        if diagnostic {
+            std.simd.f32x8.store_slice(xr, mut re, out)
+            std.simd.f32x8.store_slice(xi, mut im, out)
+        }
+        let p = std.simd.f32x8.add(std.simd.f32x8.mul(xr, xr), std.simd.f32x8.mul(xi, xi))
+        std.simd.f32x8.store_slice(p, mut power, out)
+        k = k + 1
+    }
+    1
+}

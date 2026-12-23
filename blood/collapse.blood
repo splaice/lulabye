@@ -1,0 +1,35 @@
+namespace lulabye
+
+@export("lb_collapse")
+pub fn collapse(scores: [f32], classes: u64, frames: u64, mut ids: [u32]) -> u64 {
+    let rows = scores.len() / classes
+    let max_rows = (frames + 3) / 4
+    let visit = if rows < max_rows { rows } else { max_rows }
+    let blank = classes - 1
+    let last: u64 = blank
+    let count: u64 = 0
+    let r: u64 = 0
+    while r < visit {
+        let base = r * classes
+        let best_id: u64 = 0
+        let best_val = scores[base]
+        let c: u64 = 1
+        while c < classes {
+            let v = scores[base + c]
+            if v > best_val {
+                best_val = v
+                best_id = c
+            }
+            c = c + 1
+        }
+        if best_id != last {
+            if best_id != blank {
+                ids[count] = best_id.to_u32()
+                count = count + 1
+            }
+            last = best_id
+        }
+        r = r + 1
+    }
+    count
+}

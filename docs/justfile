@@ -1,0 +1,17 @@
+# Update the existing LulaBye overview only if it still matches the reviewed version.
+publish:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    id=e6kf7qh553vy
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    canvi get "$id" --dir "$tmp/live"
+    if cmp -s "$tmp/live/index.html" lulabye.html; then
+      echo "Already current."
+      exit 0
+    fi
+    if ! echo "3ba96818568de1b33abe9897ccc42da327d0506ba28287c4bc4ab37b58f7f104  $tmp/live/index.html" | sha256sum --check --status; then
+      echo "The live overview differs from the reviewed version. Stopping to preserve edits." >&2
+      exit 1
+    fi
+    canvi publish lulabye.html --id "$id" --msg "Profile packaged runtime memory, CPU time and optimizations"

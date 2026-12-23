@@ -1,0 +1,27 @@
+namespace lulabye
+
+@export("lb_window")
+pub fn window(audio: [f32], center: u64, weights: [f32], mut frame: [f32]) {
+    let len = audio.len()
+    let i: u64 = 0
+    while i < 400 {
+        let idx = center + i
+        if idx < 200 {
+            frame[i] = 0.0
+        } else {
+            let p = idx - 200
+            if p >= len {
+                frame[i] = 0.0
+            } else {
+                let prev: f32 = if p == 0 { 0.0 } else { audio[p - 1] }
+                let coef: f32 = 0.97
+                frame[i] = weights[i] * (audio[p] - coef * prev)
+            }
+        }
+        i = i + 1
+    }
+    while i < 512 {
+        frame[i] = 0.0
+        i = i + 1
+    }
+}

@@ -1,0 +1,9 @@
+namespace operators
+test "mask keys and invalid rows" {
+    let q: [f32;35200]=[1.0;35200]
+    let p: [f32;70224]=[0.0;70224]
+    let a: [f32;176]=[0.0;176]
+    let y: [f32;35200]=[2.0;35200]
+    assert attention(q,q,q,p,a,a,0,mut y)==0 && y[0]==2.0
+    assert attention(q,q,q,p,a,a,1,mut y)==1 && y[175]==1.0 && y[176]==0.0
+}

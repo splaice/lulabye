@@ -1,0 +1,87 @@
+namespace lulabye
+
+// Static rank is a pair of int64 bounds followed by a dimension pointer.
+// OpenVINO owns the dimensions until ov_partial_shape_free.
+extern service Compiler {
+    fn read(core: u64, path: std.ffi.CStr, weights: u64, @ptr mut model: [u64]) -> i32 = "ov_core_read_model"
+    fn drop_model(model: u64) = "ov_model_free"
+    fn inputs(model: u64, @ptr mut count: [u64]) -> i32 = "ov_model_inputs_size"
+    fn port(model: u64, index: u64, @ptr mut port: [u64]) -> i32 = "ov_model_const_input_by_index"
+    fn free_port(port: u64) = "ov_output_const_port_free"
+    fn shape(port: u64, @ptr mut shape: [u64]) -> i32 = "ov_port_get_partial_shape"
+    fn fixed(rank: u64, @ptr dims: [u64], @ptr mut shape: [u64]) -> i32 = "ov_partial_shape_create_static"
+    fn free_shape(@ptr mut shape: [u64]) = "ov_partial_shape_free"
+    fn reshape(model: u64, @ptr indexes: [u64], @ptr shapes: [u64], count: u64) -> i32 = "ov_model_reshape_by_port_indexes"
+    fn compile(core: u64, model: u64, device: std.ffi.CStr, properties: u64, @ptr mut compiled: [u64]) -> i32 = "ov_core_compile_model"
+    fn export_file(compiled: u64, path: std.ffi.CStr) -> i32 = "ov_compiled_model_export_model"
+    fn rename(src: std.ffi.CStr, dst: std.ffi.CStr) -> i32 = "rename"
+}
+
+fn input_rank(model: u64, index: u64) -> u64 needs { Compiler } {
+    let port: [u64;1] = [0]
+    if Compiler.port(model,index,mut port) != 0 { return 0 }
+    defer { Compiler.free_port(port[0]) }
+    let shape: [u64;3] = [0;3]
+    if Compiler.shape(port[0],mut shape) != 0 { return 0 }
+    defer { Compiler.free_shape(mut shape) }
+    if shape[0] != shape[1] { return 0 }
+    shape[0]
+}
+
+fn reshape(model: u64) -> bool needs { Compiler } {
+    let count: [u64;1] = [0]
+    if Compiler.inputs(model,mut count) != 0 || count[0] != 2 { return false }
+    let a = input_rank(model,0)
+    let b = input_rank(model,1)
+    if !((a == 1 && b == 3) || (a == 3 && b == 1)) { return false }
+    let index = if a == 3 { 0u64 } else { 1u64 }
+    let audio: [u64;3] = [0;3]
+    let length: [u64;3] = [0;3]
+    if Compiler.fixed(3,[1,80,800],mut audio) != 0 { return false }
+    defer { Compiler.free_shape(mut audio) }
+    if Compiler.fixed(1,[1],mut length) != 0 { return false }
+    defer { Compiler.free_shape(mut length) }
+    let shapes = [audio[0],audio[1],audio[2],length[0],length[1],length[2]]
+    Compiler.reshape(model,[index,1-index],shapes,2) == 0
+}
+
+fn compile_model(path: std.ffi.CStr, tmp: std.ffi.CStr) -> bool needs { Inference, Compiler } {
+    let core: [u64;1] = [0]
+    if Inference.core(mut core) != 0 { return false }
+    defer { Inference.release(core[0]) }
+    let model: [u64;1] = [0]
+    if Compiler.read(core[0],path,0,mut model) != 0 { return false }
+    defer { Compiler.drop_model(model[0]) }
+    if !reshape(model[0]) { return false }
+    let compiled: [u64;1] = [0]
+    if Compiler.compile(core[0],model[0],c"NPU",0,mut compiled) != 0 { return false }
+    defer { Inference.free_model(compiled[0]) }
+    Compiler.export_file(compiled[0],tmp) == 0
+}
+
+fn prepare(root: str, cache: str) -> u8 needs { Inference, Compiler, Desktop, Files, std.mem.Arena } {
+    let file = std.path.join(cache,"NPU.blob")
+    let lock = Files.open(path_c(std.path.join(cache,"NPU.lock")),655426,384)
+    if lock < 0 { return 1 }
+    defer { Files.close(lock) }
+    if Desktop.lock(lock,6) != 0 { return 1 }
+    let tmp = path_c(std.text.concat(file,std.text.concat(".part-",std.text.show(Desktop.pid()))))
+    let fd = Files.open(tmp,655554,384)
+    if fd < 0 { return 1 }
+    Files.close(fd)
+    defer { Desktop.remove(tmp) }
+    if !compile_model(path_c(std.path.join(root,"ctc/model.onnx")),tmp) { return 1 }
+    let check_fd = Files.open(tmp,524288,0)
+    if check_fd < 0 { return 1 }
+    defer { Files.close(check_fd) }
+    let size = Files.seek(check_fd,0,2)
+    if size <= 0 || size > 134217728 { return 1 }
+    let blob = Files.map(0,size.to_u64(),1,2,check_fd,0)
+    if blob == 0 || blob == std.u64.MAX { return 1 }
+    defer { Files.unmap(blob,size.to_u64()) }
+    let tokens = read_file(std.path.join(root,"ctc/tokens.txt"),131072)
+    if doctor(blob,size.to_u64(),tokens) != 1 { return 1 }
+    if Compiler.rename(tmp,path_c(file)) != 0 { return 1 }
+    0
+}
+

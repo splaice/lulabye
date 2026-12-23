@@ -1,0 +1,57 @@
+namespace lulabye
+
+@export("lb_window8")
+pub fn window8(audio: [f32], center: u64, weights: [f32], mut frames: [f32]) -> u64 {
+    run_window8(audio, center, weights, mut frames)
+}
+
+fn run_window8(audio: [f32], center: u64, weights: [f32], mut frames: [f32]) -> u64 {
+    if center > 128000 || weights.len() != 400 || frames.len() != 4096 {
+        return 0
+    }
+    let audio_len = audio.len()
+    let coef = std.simd.f32x8.splat(0.97)
+    let t: u64 = 0
+    while t < 8 {
+        let frame_center = center + t * 160
+        let base = t * 512
+        if frame_center > 200 && frame_center + 200 <= audio_len {
+            let i: u64 = 0
+            while i < 400 {
+                let p = frame_center - 200 + i
+                let cur = std.simd.f32x8.load_slice(audio, p)
+                let prev = std.simd.f32x8.load_slice(audio, p - 1)
+                let emph = std.simd.f32x8.sub(cur, std.simd.f32x8.mul(coef, prev))
+                let w = std.simd.f32x8.load_slice(weights, i)
+                let out = std.simd.f32x8.mul(w, emph)
+                std.simd.f32x8.store_slice(out, mut frames, base + i)
+                i = i + 8
+            }
+        } else {
+            let i: u64 = 0
+            while i < 400 {
+                let idx = frame_center + i
+                if idx < 200 {
+                    frames[base + i] = 0.0
+                } else {
+                    let p = idx - 200
+                    if p >= audio_len {
+                        frames[base + i] = 0.0
+                    } else {
+                        let prev: f32 = if p == 0 { 0.0 } else { audio[p - 1] }
+                        let c: f32 = 0.97
+                        frames[base + i] = weights[i] * (audio[p] - c * prev)
+                    }
+                }
+                i = i + 1
+            }
+        }
+        let i: u64 = 400
+        while i < 512 {
+            frames[base + i] = 0.0
+            i = i + 1
+        }
+        t = t + 1
+    }
+    1
+}

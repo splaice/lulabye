@@ -1,0 +1,180 @@
+namespace lulabye
+
+// Linux x86-64. The only commands that receive text read it on stdin.
+extern service Desktop {
+    fn pid() -> i32 = "getpid"
+    fn nonblock(fd: i32, cmd: i32, flags: i32) -> i32 = "fcntl"
+    fn parent() -> i32 = "getppid"
+    fn fork() -> i32 = "fork"
+    fn session() -> i32 = "setsid"
+    fn lock(fd: i32, how: i32) -> i32 = "flock"
+    fn remove(path: std.ffi.CStr) -> i32 = "unlink"
+    fn buffer(name: std.ffi.CStr, flags: i32) -> i32 = "memfd_create"
+    fn dup(fd: i32, target: i32) -> i32 = "dup2"
+    fn pipe(@ptr mut ends: [i32], flags: i32) -> i32 = "pipe2"
+    fn signal(sig: i32, handler: u64) -> u64 = "signal"
+    fn kill(pid: i32, sig: i32) -> i32 = "kill"
+    fn wait(pid: i32, status: u64, flags: i32) -> i32 = "waitpid"
+    fn sleep(us: u32) -> i32 = "usleep"
+    fn die(code: i32) = "_exit"
+    fn death(opt: i32, sig: u64, a: u64, b: u64, c: u64) -> i32 = "prctl"
+    fn limit(kind: i32, @ptr limits: [u64]) -> i32 = "setrlimit"
+    fn launch(cmd: std.ffi.CStr, name: std.ffi.CStr, raw: std.ffi.CStr, rate: std.ffi.CStr, hz: std.ffi.CStr, channels: std.ffi.CStr, mono: std.ffi.CStr, format: std.ffi.CStr, fp: std.ffi.CStr, stdout: std.ffi.CStr, end: u64) -> i32 = "execlp"
+    fn render(cmd: std.ffi.CStr, name: std.ffi.CStr, end: u64) -> i32 = "execl"
+    fn read(fd: i32, @ptr mut out: [f32], bytes: u64, offset: u64) -> i64 = "pread"
+    fn sink(cmd: std.ffi.CStr, mode: std.ffi.CStr) -> u64 = "popen"
+    fn send(@ptr data: [u8], size: u64, n: u64, sink: u64) -> u64 = "fwrite"
+    fn finish(sink: u64) -> i32 = "pclose"
+}
+
+fn is_adapter() -> bool needs { std.sys.Env } {
+    if std.os.argv0_bytes() is .Some(bytes) {
+        let path: [u8] = bytes
+        let i = path.len()
+        while i > 0 && path[i-1] != 47 { i = i-1 }
+        return same(path[i..path.len()],"omarchy-dictation-lulabye")
+    }
+    false
+}
+
+fn deliver(text: [u8],type_it: bool,mode: u64) -> u8 needs { Files, Desktop } {
+    if mode == 1 && !type_it {
+        if Files.write(1,text) != text.len().to_i64() || Files.write(1,"\n") != 1 { return 1 }
+        return 0
+    }
+    if safe_text(text) == 0 { return 1 }
+    Desktop.signal(13,1)
+    let cmd = if type_it { c"exec wtype -" } else { c"exec wl-copy" }
+    let sink = Desktop.sink(cmd,c"w")
+    if sink == 0 { return 1 }
+    let n = Desktop.send(text,1,text.len(),sink)
+    if Desktop.finish(sink) != 0 || n != text.len() { return 1 }
+    0
+}
+
+fn indicator(root: str) -> i32 needs { Files, Desktop, std.sys.Env, std.mem.Arena } {
+    if env("WAYLAND_DISPLAY") == "" || env("LULABYE_NO_DUST") != "" { return -1 }
+    let path = path_c(std.path.join(root,"lulabye-dust"))
+    let ends: [i32;2] = [0;2]
+    if Desktop.pipe(mut ends,524288) != 0 { return -1 }
+    let pid = Desktop.fork()
+    if pid == 0 {
+        if Desktop.dup(ends[0],0) >= 0 { Desktop.render(path,c"lulabye-dust",0) }
+        Desktop.die(127)
+    }
+    Files.close(ends[0])
+    if pid < 0 || Desktop.nonblock(ends[1],4,2048) < 0 {
+        Files.close(ends[1])
+        return -1
+    }
+    Desktop.signal(13,1)
+    ends[1]
+}
+
+fn meter(fd: i32, channel: i32, last: i64) -> i64 needs { Files, Desktop } {
+    let end = Files.seek(fd,0,2)
+    if end < 0 || end <= last { return last }
+    let offset = if end-last > 2560 { end-2560 } else { last }
+    let pcm: [f32;640] = [0.0;640]
+    let size = Desktop.read(fd,mut pcm,(end-offset).to_u64(),offset.to_u64())
+    if size < 4 { return last }
+    let n = size.to_u64()/4
+    let power: f64 = 0.0
+    for i in 0..n {
+        let v = pcm[i].to_f64()
+        power = power+v*v
+    }
+    let db = 10.0 * std.f64.ln(1e-10 + power/n.to_f64()) / std.f64.ln(10.0)
+    let level: u8 = if db >= -19.0 { 255 } else if db > -58.0 { ((db+58.0)*255.0/39.0).to_u8() } else { 0 }
+    Files.write(channel,[level])
+    offset+(size/4)*4
+}
+
+fn reap(pid: i32) needs { Desktop } {
+    Desktop.kill(pid,15)
+    for i in 0..109 {
+        if Desktop.wait(pid,0,1) == pid { return }
+        Desktop.sleep(if i < 10 { 1000 } else { 10000 })
+    }
+    Desktop.kill(pid,9)
+    let _ = Desktop.wait(pid,0,0)
+}
+
+fn capture(root: str, hold: bool, stop: std.ffi.CStr, held: std.ffi.CStr, mut audio: [f32]) -> u64 needs { Files, Desktop, std.sys.Env, std.mem.Arena, std.sys.Clock } {
+    let fd = Desktop.buffer(c"lulabye",1)
+    if fd < 0 { return 0 }
+    defer { Files.close(fd) }
+    let channel = indicator(root)
+    defer { if channel >= 0 { Files.close(channel) } }
+    let parent = Desktop.pid()
+    let pid = Desktop.fork()
+    if pid < 0 { return 0 }
+    if pid == 0 {
+        if Desktop.death(1,15,0,0,0) != 0 || Desktop.parent() != parent ||
+            Desktop.limit(1,[7744000,7744000]) != 0 || Desktop.dup(fd,1) < 0 { Desktop.die(126) }
+        Desktop.launch(c"pw-record",c"pw-record",c"--raw",c"--rate",c"16000",c"--channels",c"1",c"--format",c"f32",c"-",0)
+        Desktop.die(127)
+    }
+    let start = std.sys.Clock.now()
+    let last: i64 = 0
+    let next_meter = start
+    while true {
+        if Desktop.wait(pid,0,1) == pid { return 0 }
+        let now = std.sys.Clock.now()
+        if channel >= 0 && (last == 0 || now >= next_meter) {
+            last = meter(fd,channel,last)
+            next_meter = now+20000000
+        }
+        if Files.access(stop,0) == 0 || (hold && Files.access(held,0) != 0) ||
+            now-start >= 120000000000 { break }
+        Desktop.sleep(4000)
+    }
+    reap(pid)
+    let bytes = Files.seek(fd,0,2)
+    if bytes < 4 || bytes%4 != 0 { return 0 }
+    let n = if bytes.to_u64()/4 > audio.len() { audio.len() } else { bytes.to_u64()/4 }
+    if Desktop.read(fd,mut audio,n*4,0) != (n*4).to_i64() { return 0 }
+    n
+}
+
+fn record(root: str,mode: u64,adapter: bool,mut audio: [f32]) -> u64 needs { Files, Desktop, std.sys.Env, std.mem.Arena, std.sys.Clock } {
+    let dir = env("XDG_RUNTIME_DIR")
+    if dir == "" { return 0 }
+    let held = path_c(std.path.join(dir,"lulabye.held"))
+    let stop = path_c(std.path.join(dir,"lulabye.stop"))
+    if mode == 2 && Files.access(held,0) != 0 { return std.u64.MAX }
+    // O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW
+    let lock = Files.open(path_c(std.path.join(dir,"lulabye.lock")),655426,384)
+    if lock < 0 { return 0 }
+    defer { Files.close(lock) }
+    if Desktop.lock(lock,6) != 0 {
+        if mode == 2 || mode == 4 { return std.u64.MAX }
+        let fd = Files.open(stop,655426,384)
+        if fd < 0 { return 0 }
+        Files.close(fd)
+        return std.u64.MAX
+    }
+    if mode == 5 { return std.u64.MAX }
+    // Keep busy open through delivery. It closes on exec or worker exit.
+    let busy = Files.open(path_c(std.path.join(dir,"lulabye.busy")),655426,384)
+    if busy < 0 || Desktop.lock(busy,6) != 0 { return 0 }
+    if Files.access(stop,0) == 0 && Desktop.remove(stop) != 0 { return 0 }
+    if adapter {
+        let pid = Desktop.fork()
+        if pid < 0 { return 0 }
+        if pid > 0 { return std.u64.MAX }
+        let nullfd = Files.open(c"/dev/null",2,0)
+        if Desktop.session() < 0 || nullfd < 0 { Desktop.die(1) }
+        for i in 0..3 { if Desktop.dup(nullfd,i.to_i32()) < 0 { Desktop.die(1) } }
+        if nullfd > 2 { Files.close(nullfd) }
+    }
+    defer { Desktop.remove(stop) }
+    capture(root,mode == 2,stop,held,mut audio)
+}
+pub fn safe_text(text: [u8]) -> u64 {
+    if text.len() == 0 || !valid_utf8(text) { return 0 }
+    for i in 0..text.len() {
+        if text[i] < 32 || text[i] == 127 { return 0 }
+    }
+    1
+}

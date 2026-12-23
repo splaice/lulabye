@@ -1,0 +1,71 @@
+namespace lulabye
+
+fn valid_utf8(data: [u8]) -> bool {
+    std.bytes.validate_utf8(data) catch { std.Malformed { .. } => { return false } }
+    true
+}
+
+@export("lb_assemble")
+pub fn assemble(ids: [u32], bytes: [u8], offsets: [u64], mut output: [u8]) -> u64 {
+    let n_offsets = offsets.len()
+    if n_offsets < 2 {
+        return std.u64.MAX
+    }
+    if offsets[0] != 0 {
+        return std.u64.MAX
+    }
+    let pieces = n_offsets - 1
+    let i: u64 = 1
+    while i < n_offsets {
+        if offsets[i] < offsets[i - 1] {
+            return std.u64.MAX
+        }
+        i = i + 1
+    }
+    if offsets[pieces] != bytes.len() {
+        return std.u64.MAX
+    }
+    let joined: u64 = 0
+    let k: u64 = 0
+    while k < ids.len() {
+        let id = ids[k].to_u64()
+        if id >= pieces {
+            return std.u64.MAX
+        }
+        let start = offsets[id]
+        let end = offsets[id + 1]
+        let len = end - start
+        // Only a whole <unk> piece is suppressed.
+        let unknown = len == 5 && bytes[start] == 60 && bytes[start + 1] == 117 &&
+            bytes[start + 2] == 110 && bytes[start + 3] == 107 && bytes[start + 4] == 62
+        if !unknown {
+            if len > output.len() - joined {
+                return std.u64.MAX
+            }
+            for j in 0..len {
+                output[joined + j] = bytes[start + j]
+            }
+            joined += len
+        }
+        k += 1
+    }
+    // Validate once after joining, since a code point may span pieces.
+    if !valid_utf8(output[0..joined]) {
+        return std.u64.MAX
+    }
+    // Compact U+2581 (E2 96 81) to one ASCII space.
+    let src: u64 = 0
+    let dst: u64 = 0
+    while src < joined {
+        if src + 2 < joined && output[src] == 226 && output[src + 1] == 150 && output[src + 2] == 129 {
+            output[dst] = 32
+            dst = dst + 1
+            src = src + 3
+        } else {
+            output[dst] = output[src]
+            dst = dst + 1
+            src = src + 1
+        }
+    }
+    dst
+}
