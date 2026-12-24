@@ -1,0 +1,8 @@
+#!/usr/bin/bash
+set -eu
+app="${XDG_DATA_HOME:-$HOME/.local/share}/lulabye-preview/pacman-66/${0##*/}"
+if (( EUID == 0 )) || [[ $app != /* || ! -x $app ]]; then
+  echo 'Run lulabye-preview-setup as your desktop user before using LulaBye.' >&2
+  exit 1
+fi
+exec "$app" "$@"

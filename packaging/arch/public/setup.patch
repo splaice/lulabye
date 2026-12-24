@@ -1,0 +1,39 @@
+--- install.sh
++++ install.sh
+@@ -3,10 +3,8 @@
+ set -euo pipefail
+ umask 077
+-root=$(cd "$(dirname "$0")" && pwd -P)
++root=$(dirname "$(readlink -f "$0")")
+-bin="$HOME/.local/bin"
+ data="${XDG_DATA_HOME:-$HOME/.local/share}"
+-dest="$data/lulabye-preview-66"
+-commands=(lulabye-preview omarchy-dictation-lulabye-preview)
++dest="$data/lulabye-preview/pacman-66"
+ fail() { echo "LulaBye: $*" >&2; exit 1; }
+ (( EUID != 0 )) || fail 'Run as your desktop user, without sudo.'
+ [[ $(uname -sm) == 'Linux x86_64' ]] || fail 'Requires x86-64 Linux.'
+@@ -16,10 +14,8 @@
+ [[ -r /usr/share/sounds/alsa/Front_Center.wav ]] || fail 'Install alsa-utils.'
+ [[ -r /dev/accel/accel0 && -w /dev/accel/accel0 ]] || fail 'Check Intel NPU access at /dev/accel/accel0. See README.'
+ [[ ! -e "$dest" && ! -L "$dest" ]] || fail "$dest already exists. See README for reinstalling."
+-for cmd in "${commands[@]}"; do
+-  [[ ! -e "$bin/$cmd" && ! -L "$bin/$cmd" ]] || fail "Will not overwrite $bin/$cmd."
+-done
+-mkdir -p "$data" "$bin"
++[[ $data == /* ]] || fail "Use an absolute XDG_DATA_HOME."
++mkdir -p "$data/lulabye-preview"
+ work=$(mktemp -d "$data/.lulabye-setup.XXXXXXXX")
+ trap 'rm -rf -- "$work"' EXIT
+ cp -r "$root/runtime" "$work/app"
+@@ -51,8 +47,5 @@
+ /usr/bin/python3 -ISB -c 'import sys; sys.path.insert(0,"app"); import electra_runtime as e; e.infer(["front center"])'
+ mv -T --no-clobber app "$dest"
+ [[ ! -e app ]] || fail 'Another install appeared during setup.'
+-for cmd in "${commands[@]}"; do
+-  ln -sT "$dest/$cmd" "$bin/$cmd"
+-done
+-echo "Installed in $dest. Your dictation provider is unchanged."
+-echo 'To activate, make sure ~/.local/bin is on PATH and run omarchy dictation use lulabye-preview'
++echo "Prepared $dest. Your dictation provider is unchanged."
++echo 'To activate, run omarchy dictation use lulabye-preview'

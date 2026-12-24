@@ -10,14 +10,38 @@ LulaBye replaces Superwhisper on Omarchy. Hold **Right Alt**, speak English, and
 
 The preview targets **x86-64 Omarchy with Hyprland and an Intel NPU**. Tested on an Intel Core 5 320 with intel-npu-driver 1.39.1. Other driver and hardware combinations are unverified. There is no CPU fallback.
 
+Allow several GB of free space. Setup downloads the [model inputs](packaging/github/models.py), [dictionaries and temporary compiler](packaging/github/install.sh) from upstream. Review their [terms](NOTICE.md) before running setup. The installer checks the downloads, compiles six graphs on your NPU, and tests both modes with an ALSA sample. It leaves your dictation provider unchanged.
+
+Choose one installation method. Both use the same runtime and upstream inputs.
+
+### Pacman
+
+Pacman installs the commands and dependencies. Run setup once per desktop user without sudo. Finish any recording before upgrading. If you previously installed the tarball, follow the backup steps below first so that its links do not shadow the pacman commands.
+
+```bash
+(
+  set -eu
+  cd "$(mktemp -d)"
+  base=https://github.com/splaice/lulabye/releases/download/v0.1.0-preview.66
+  pkg=lulabye-preview-0.1.0-66-x86_64.pkg.tar.zst
+  curl -fLO "$base/$pkg"
+  curl -fLO "$base/$pkg.sha256"
+  sha256sum -c "$pkg.sha256"
+  sudo pacman -U "./$pkg"
+  lulabye-preview-setup
+)
+```
+
+After setup, [activate LulaBye](#activation). Pacman leaves the private runtime in `${XDG_DATA_HOME:-$HOME/.local/share}/lulabye-preview/pacman-66` across reinstalls and removal. To rebuild after a driver change, finish recording, switch providers, move that directory aside and rerun `lulabye-preview-setup`. To uninstall, switch providers, run `sudo pacman -R lulabye-preview` and optionally delete that directory. Keep all prepared files private.
+
+### Tarball
+
 Install the dependencies and check for an accessible accelerator.
 
 ```bash
 sudo pacman -S --needed intel-npu-driver level-zero-loader python uv curl ffmpeg alsa-utils libsndfile pipewire-audio wayland wtype wl-clipboard json-c
 ls -l /dev/accel/accel0
 ```
-
-Allow several GB of free space. Setup downloads the [model inputs](packaging/github/models.py), [dictionaries and temporary compiler](packaging/github/install.sh) from upstream. Review their [terms](NOTICE.md) before running setup. The installer checks the downloads, compiles six graphs on your NPU, and tests both modes with an ALSA sample. It leaves your dictation provider unchanged.
 
 Run this in Bash as your desktop user. Only the dependency installation above needs sudo.
 
@@ -35,7 +59,9 @@ Run this in Bash as your desktop user. Only the dependency installation above ne
 )
 ```
 
-Make sure `~/.local/bin` is on your desktop session's PATH. To switch the default shortcuts to LulaBye, run
+### Activation
+
+For the tarball, make sure `~/.local/bin` is on your desktop session's PATH. To switch the default shortcuts to LulaBye, run
 
 ```bash
 command -v omarchy-dictation-lulabye-preview && omarchy dictation use lulabye-preview
@@ -47,16 +73,17 @@ If you kept Superwhisper installed, switch back with `omarchy dictation use supe
 <details>
 <summary>NPU access and reinstalling</summary>
 
-If the device is missing, check hardware support and the Intel driver. If the device exists but your account lacks read/write access, the [included udev rule](71-lulabye-npu.rules) grants access to the active local session. From the extracted archive directory, run
+If the device is missing, check hardware support and the Intel driver. If the device exists but your account lacks read/write access, the [included udev rule](71-lulabye-npu.rules) grants access to the active local session. Run the following from the extracted archive directory or, for pacman, from `/usr/lib/lulabye-preview`.
 
 ```bash
 sudo install -Dm644 71-lulabye-npu.rules /etc/udev/rules.d/71-lulabye-npu.rules
 sudo udevadm control --reload-rules
 sudo udevadm trigger --action=change --settle /sys/class/accel/accel0
-bash install.sh
 ```
 
-Setup refuses to overwrite an existing install. To reinstall after a driver change, switch providers and finish recording first. These commands remove only links pointing to this build and keep the old files as a backup. Then repeat installation.
+Then run `lulabye-preview-setup` for pacman or `bash install.sh` for the tarball.
+
+**Tarball only.** Setup refuses to overwrite an existing install. To reinstall after a driver change, switch providers and finish recording first. These commands remove only links pointing to this build and keep the old files as a backup. Then repeat installation.
 
 ```bash
 app="${XDG_DATA_HOME:-$HOME/.local/share}/lulabye-preview-66"
@@ -130,6 +157,8 @@ just package
 ```
 
 The recipes fetch Blood 0.0.19 and pinned Level Zero headers. The archive and checksum appear in `dist/`. Extract the archive and run its installer as above. [Local development packages](preview/README.md) contain device-specific data and must stay local.
+
+Build the public pacman package with `bash packaging/arch/public/build`. It uses the checksum-pinned preview.66 release archive and writes the package and checksum to `dist/public/`. Test with `bash packaging/arch/public/test-install dist/public/*.pkg.tar.zst` on a supported NPU. Pass a previous package as a second argument to test an upgrade.
 
 ## License
 

@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Isolate every pacman write, hook and cache in a disposable directory.
+set -euo pipefail
+package=$(realpath "$1")
+previous=
+if [[ $# -gt 1 ]]; then previous=$(realpath "$2"); fi
+# The compiler, its inputs and the previous package can exhaust a small tmpfs.
+sandbox=$(mktemp -d "$(dirname "$package")/.test.XXXXXXXX")
+trap 'rm -rf "$sandbox"' EXIT
+root="$sandbox/root"
+mkdir -p "$root/var/lib/pacman" "$root/var/log" "$root/var/cache/pacman/pkg" "$root/etc" "$sandbox/home"
+cp -r /var/lib/pacman/local "$root/var/lib/pacman/"
+printf '[options]\nArchitecture = auto\nLocalFileSigLevel = Optional\n' >"$sandbox/pacman.conf"
+pm=(fakeroot pacman --config "$sandbox/pacman.conf" --root "$root" --dbpath "$root/var/lib/pacman" --logfile "$root/var/log/pacman.log" --cachedir "$root/var/cache/pacman/pkg" --noconfirm)
+export HOME="$sandbox/home" XDG_DATA_HOME="$sandbox/user data"
+export XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache" XDG_RUNTIME_DIR="$HOME" PATH="$root/usr/bin:/usr/bin"
+unset LD_LIBRARY_PATH LULABYE_CONFIG LULABYE_MODE
+cd "$HOME"
+"${pm[@]}" -U "$package"
+"${pm[@]}" -Qk lulabye-preview
+[[ $(command -v lulabye-preview-setup) == "$root/usr/bin/lulabye-preview-setup" ]]
+if lulabye-preview --help; then exit 1; fi
+lulabye-preview-setup
+app="$XDG_DATA_HOME/lulabye-preview/pacman-66"
+[[ $(find "$app" -name '*.blob' | wc -l) == 6 && -s $app/context ]]
+if lulabye-preview-setup; then exit 1; fi
+if [[ $previous ]]; then
+  "${pm[@]}" -U "$previous"
+  "${pm[@]}" -Qk lulabye-preview
+fi
+"${pm[@]}" -U "$package"
+"${pm[@]}" -Qk lulabye-preview
+[[ ! -e $root/usr/lib/lulabye-preview/context ]]
+[[ -z $(find "$root/usr" -name '*.blob' -print) ]]
+ffmpeg -loglevel error -i /usr/share/sounds/alsa/Front_Center.wav -ar 16000 -ac 1 sample.wav
+for mode in fast accurate; do
+  result=$(lulabye-preview file sample.wav --mode "$mode")
+  echo "$mode $result"
+  [[ ${result,,} =~ front,?[[:space:]]+cent(er|re) ]]
+done
+omarchy-dictation-lulabye-preview stop
+"${pm[@]}" -R lulabye-preview
+[[ ! -e $root/usr/lib/lulabye-preview && -s $app/context ]]
+[[ -z $(find "$root" -name '*lulabye-preview*' -print) ]]
+echo 'Install, setup, replacement, speech and removal passed.'

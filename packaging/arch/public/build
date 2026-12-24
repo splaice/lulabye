@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../../.."
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+mkdir -p dist/public
+out="$PWD/dist/public"
+cp packaging/arch/public/{PKGBUILD,setup.patch,launch} "$work/"
+archive=lulabye-0.1.0-preview.66-x86_64.tar.gz
+if [[ -f dist/$archive ]]; then cp "dist/$archive" "$work/"; fi
+cd "$work"
+BUILDDIR="$work" PKGDEST="$work" SRCDEST="$work" makepkg --noconfirm
+pkg=lulabye-preview-0.1.0-66-x86_64.pkg.tar.zst
+# Guard against accidentally selecting a private build with the same filename.
+[[ $(stat -c %s "$pkg") -lt 5000000 ]]
+mkdir check
+bsdtar -xf "$pkg" -C check
+diff -r "src/${archive%.tar.gz}" check/usr/lib/lulabye-preview
+cmp launch check/usr/bin/lulabye-preview
+sha256sum "$pkg" > "$pkg.sha256"
+cp "$pkg" "$pkg.sha256" "$out/"

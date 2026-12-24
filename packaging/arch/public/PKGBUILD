@@ -1,0 +1,31 @@
+pkgname=lulabye-preview
+pkgver=0.1.0
+pkgrel=66
+pkgdesc='Offline English dictation for Intel NPU (run lulabye-preview-setup as your user)'
+arch=(x86_64)
+url=https://github.com/splaice/lulabye
+license=(MIT)
+depends=(bash coreutils util-linux python glibc libgcc json-c intel-npu-driver level-zero-loader
+         libsndfile wayland pipewire-audio wl-clipboard wtype uv curl tar gzip ffmpeg alsa-utils)
+options=('!debug' '!lto' '!strip')
+_bundle=lulabye-0.1.0-preview.66-x86_64
+source=("$url/releases/download/v0.1.0-preview.66/$_bundle.tar.gz" setup.patch launch)
+sha256sums=('0968ce6d87852ceb50da34b30ba0c9b11c69f319116f1fc66c27d81e72da179d'
+            '5682cbf7544ec905b0b706e39f4816deb7dbbb03c1ae80b1dff651a46f8f6ce6'
+            '5a5bbc73cc8dc2feae967251359398d0c206c74d642d125cfa165e85b42c0f5e')
+
+prepare() {
+  cd "$srcdir/$_bundle"
+  patch -p0 < "$srcdir/setup.patch"
+}
+
+package() {
+  cd "$srcdir/$_bundle"
+  local lib="$pkgdir/usr/lib/$pkgname" bin="$pkgdir/usr/bin"
+  install -dm755 "$lib" "$bin"
+  cp -r runtime tools install.sh LICENSE 71-lulabye-npu.rules "$lib/"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -m755 "$srcdir/launch" "$bin/$pkgname"
+  ln -s "$pkgname" "$bin/omarchy-dictation-$pkgname"
+  ln -s "../lib/$pkgname/install.sh" "$bin/$pkgname-setup"
+}
