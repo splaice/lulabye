@@ -149,6 +149,9 @@ The [35-clip comparison](quality/README.md) uses 20 LibriSpeech readings and 15 
 
 ### Build from source
 
+For local policy checks, run `just verify`. Before distributing a release,
+run `just release-gates` separately. See [verification setup and scope](quality/enforcement.md).
+
 With the dependencies above, install `base-devel`, `git` and `just`. From the checkout, run
 
 ```bash

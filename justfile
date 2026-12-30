@@ -3,6 +3,56 @@ set positional-arguments
 default:
     @just --list
 
+# Fast local checks. No device access, downloads or desktop interaction.
+verify:
+    @uv run --offline --no-project --with pyyaml==6.0.5 python -B quality/enforcement.py verify
+
+coverage:
+    @uv run --offline --no-project --with pyyaml==6.0.5 python -B quality/enforcement.py coverage
+
+# Inspect revalidation cadence or record a completed subsystem review.
+validation-status:
+    @uv run --offline --no-project --with pyyaml==6.0.5 python -B quality/enforcement.py cadence
+
+record-validation subsystem:
+    @uv run --offline --no-project --with pyyaml==6.0.5 python -B quality/enforcement.py record "$1"
+
+release-gates:
+    @uv run --offline --no-project --with pyyaml==6.0.5 python -B quality/enforcement.py release
+
+check-governance:
+    @uv run --offline --no-project --with pyyaml==6.0.5 python -B quality/enforcement.py registry
+
+check-mandates:
+    @uv run --offline --no-project --with pyyaml==6.0.5 python -B quality/enforcement.py mandates
+
+# Inspect existing Accurate capture logs without running inference.
+check-budgets all_log long_log:
+    @python3 -B quality/budgets.py "$1" "$2"
+
+# Validate gate logic when it changes, separately from running the checks.
+test-enforcement:
+    @uv run --offline --no-project --with pyyaml==6.0.5 python -B quality/gate_tests.py
+
+test-verbatim:
+    @mkdir -p .build
+    @TMPDIR="$PWD/.build" PYTHONPATH=preview:quality python3 -B -m unittest test_verbatim
+
+test-delivery:
+    @mkdir -p .build
+    @TMPDIR="$PWD/.build" PYTHONPATH=preview:quality python3 -B -m unittest test_invariants.Delivery
+
+test-workers:
+    @mkdir -p .build
+    @TMPDIR="$PWD/.build" PYTHONPATH=preview:quality python3 -B -m unittest test_resources test_invariants.Workers
+
+test-offline:
+    @mkdir -p .build
+    @TMPDIR="$PWD/.build" PYTHONPATH=preview:quality python3 -B quality/offline.py
+
+lint-runtime:
+    @PYTHONPATH=preview:quality python3 -B -m unittest test_invariants.RuntimeImports
+
 # Build the model-free GitHub archive from source.
 package: workers
     bash packaging/github/build.sh

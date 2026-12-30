@@ -1,0 +1,45 @@
+# Local recipes only. Gaps describe missing release evidence, never waivers.
+P001:
+  subsystem: formatting
+  sources: [preview/prose.py, preview/lulabye-preview, preview/launcher]
+  checks:
+    test-verbatim: behavioural
+    test-delivery: integration
+P003:
+  subsystem: inference
+  sources: [npu, preview/warm.blood, preview/electra.blood, quality/voting.py, quality/electra_runtime.py, preview/lulabye-preview]
+  checks:
+    test-workers: behavioural
+    lint-runtime: static
+  gaps:
+    - Verify production NPU placement, idle cleanup and matched G002/G003 measurements.
+P005:
+  subsystem: runtime
+  sources: &runtime [preview, quality/voting.py, quality/electra_runtime.py]
+  checks:
+    lint-runtime: static
+    test-offline: integration
+  gaps:
+    - Verify prepared workers offline and recovery from interrupted refresh.
+P008:
+  subsystem: research
+  sources: [quality/enforcement.py, quality/resources.py, quality/budgets.py]
+  checks:
+    check-mandates: governance
+  gaps:
+    - Verify original consent and coverage of actual experimental actions.
+G004:
+  subsystem: delivery
+  sources: [preview/lulabye-preview, preview/omarchy-dictation-lulabye-preview]
+  checks:
+    test-delivery: integration
+  gaps:
+    - Verify exact receipt and no unintended submission in supported applications.
+G006:
+  subsystem: runtime
+  sources: *runtime
+  checks:
+    test-offline: integration
+    test-workers: behavioural
+  gaps:
+    - Verify privacy, failure recovery, duplicate prevention and upgrade preservation.

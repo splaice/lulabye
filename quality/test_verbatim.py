@@ -1,6 +1,5 @@
 """Replay fixed model output, independent of the audio device or model files."""
 
-import os
 import shutil
 import subprocess
 import tempfile
@@ -8,7 +7,7 @@ import unittest
 from pathlib import Path
 
 
-class Verbatim(unittest.TestCase):
+class PreviewFixture(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -26,15 +25,15 @@ class Verbatim(unittest.TestCase):
             worker.write_text('#!/bin/sh\ncat "$2"\n')
             worker.chmod(0o700)
 
-    def replay(self, text, *args, style="email"):
-        path = self.root / "words"
-        path.write_text(text + "\n")
+    def run_app(self, *args, style="email"):
         return subprocess.run(
-            [self.app, "file", path, *args],
+            [self.app, *args],
             capture_output=True,
             text=True,
             env=dict(
-                os.environ,
+                HOME=str(self.root),
+                PATH=f"{self.root}:/usr/bin",
+                LANG="C.UTF-8",
                 LULABYE_STYLE=style,
                 LULABYE_MODE="fast",
                 LULABYE_CONFIG=str(self.root / "vocabulary.toml"),
@@ -42,6 +41,14 @@ class Verbatim(unittest.TestCase):
             timeout=5,
             check=False,
         )
+
+    def replay(self, text, *args, style="email"):
+        path = self.root / "words"
+        path.write_text(text + "\n")
+        return self.run_app("file", path, *args, style=style)
+
+
+class Verbatim(PreviewFixture):
 
     def test_default_keeps_words(self):
         text = "Um, I, I said Friday, I mean Saturday at three. Actually, make that four. New paragraph. Twelve hundred dollars."
