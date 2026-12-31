@@ -32,3 +32,20 @@ Status keys: [ ] pending, [~] in progress, [x] done, [D] decision/deferred.
 - [x] Run bounded 0.2.0 baseline and oracle guarded-hotword evaluation.
 - [x] Publish raw evidence, limitations and reproduction docs.
 - [D] TinyASR comparison deferred; beyond-120 s segmentation and VAD remain deferred.
+
+## M006 — VAD prototype
+- [x] Pin Silero VAD and verify NPU compilation of the 16 kHz branch.
+- [x] Evaluate non-speech rejection, VAD trimming WER and long-form segment statistics.
+- [x] Record findings and limitations; no production integration until gates pass.
+
+## M007 — VAD refinement
+- [x] Remove hum false accept with sustained-speech rejection.
+- [x] Screen and validate conservative long-edge trimming; no WER regression.
+- [x] Evaluate padded VAD pause cuts on 110 s and 150 s fixtures; improved WER.
+- [ ] Production integration and worker RSS/preload/P95 gates remain.
+
+## M008 — VAD production integration
+- [x] Blood NPU VAD worker (file/stream/edges) and driver trim/rejection integration.
+- [x] Local/public packaging, model manifest, notices and setup verification.
+- [x] Unit, offline-prepared, delivery, public test-install and bounded replay resource checks.
+- [ ] Full 1,182-clip G002/G003 matrix refresh and production pause-cut flag remain.

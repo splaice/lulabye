@@ -107,6 +107,12 @@ evidence-fixtures:
 evidence-run:
     python3 quality/evidence.py run --app lulabye --out quality/evidence/results-0.2.0.json
 
+vad-prototype:
+    PYTHONPATH=quality .build/quality/env/bin/python -B quality/vad.py --device NPU --app lulabye --out quality/evidence/vad-results.json
+
+vad-refine:
+    PYTHONPATH=quality .build/quality/env/bin/python -B quality/vad_refine.py --device NPU --app lulabye --out quality/evidence/vad-refined-results.json
+
 demo:
     ./lulabye-dust --demo
 

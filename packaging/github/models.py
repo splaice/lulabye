@@ -1,11 +1,13 @@
-"""Download pinned upstream inputs and compile the six graphs for this NPU."""
+"""Download pinned upstream inputs and compile the seven graphs for this NPU."""
 import hashlib
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 
+import onnx
 import openvino as ov
+from onnx import TensorProto, helper
 
 from model_manifest import write_manifest
 
@@ -88,4 +90,60 @@ for name, (repo, rev, weights, sha, vocab, vocab_sha) in models.items():
         shutil.copyfile(folder / graph, target / graph)
     shutil.copyfile(folder / vocab, target / vocab)
 
+SILERO_REV = "446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4"
+SILERO_SHA = "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31"
+SILERO_URL = (
+    "https://raw.githubusercontent.com/snakers4/silero-vad/"
+    f"{SILERO_REV}/src/silero_vad/data/silero_vad.onnx"
+)
+folder = base / "vad"
+folder.mkdir(parents=True, exist_ok=True)
+print("Preparing vad from silero-vad", flush=True)
+fetch(SILERO_URL, folder / "silero_vad.onnx", SILERO_SHA)
+source = onnx.load(folder / "silero_vad.onnx")
+if_node = next(node for node in source.graph.node if node.op_type == "If")
+branch = next(attr.g for attr in if_node.attribute if attr.name == "then_branch")
+nodes = []
+for node in branch.node:
+    copy = onnx.NodeProto()
+    copy.CopyFrom(node)
+    for index, output in enumerate(copy.output):
+        if output == "16k/output":
+            copy.output[index] = "output"
+        elif output == "16k/stateN":
+            copy.output[index] = "stateN"
+    nodes.append(copy)
+graph = helper.make_graph(
+    nodes,
+    "silero_vad_16k",
+    [
+        helper.make_tensor_value_info("input", TensorProto.FLOAT, ["batch", "n"]),
+        helper.make_tensor_value_info("state", TensorProto.FLOAT, [2, "batch", 128]),
+    ],
+    [
+        helper.make_tensor_value_info("output", TensorProto.FLOAT, ["batch", 1]),
+        helper.make_tensor_value_info("stateN", TensorProto.FLOAT, [2, "batch", 128]),
+    ],
+    initializer=list(branch.initializer),
+    value_info=list(branch.value_info),
+)
+extracted = helper.make_model(
+    graph,
+    opset_imports=list(source.opset_import),
+    producer_name="lulabye-vad",
+)
+extracted.ir_version = source.ir_version
+onnx.checker.check_model(extracted)
+onnx.save(extracted, folder / "silero_vad_16k.onnx")
+model = core.read_model(folder / "silero_vad_16k.onnx")
+model.reshape({"input": [1, 576], "state": [2, 1, 128]})
+compiled = core.compile_model(model, "NPU")
+stream = compiled.export_model()
+data = stream if isinstance(stream, bytes) else stream.getvalue()
+if not 200 <= len(data) <= 134217728:
+    raise SystemExit("Unsupported graph size for vad/model.blob")
+(folder / "model.blob").write_bytes(data)
+target = runtime / "vad"
+target.mkdir(exist_ok=True)
+shutil.copyfile(folder / "model.blob", target / "model.blob")
 write_manifest(runtime)

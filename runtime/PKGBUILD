@@ -31,6 +31,7 @@ package() {
     fastconformer/stage0.blob fastconformer/stage1.blob fastconformer/tokens.txt
     parakeet/stage0.blob parakeet/stage1.blob parakeet/tokens.txt
     medium/ctc/NPU.blob medium/ctc/tokens.txt
+    vad/model.blob
   )
   local rel
   for rel in "${data_files[@]}"; do

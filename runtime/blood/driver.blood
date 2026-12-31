@@ -70,6 +70,8 @@ struct RunArgs {
     raw: bool
     type_it: bool
     gate_fd: i32
+    trim_start: u64
+    trim_end: u64
 }
 
 fn path_c(s: str) -> std.ffi.CStr needs { std.mem.Arena } {
@@ -271,7 +273,8 @@ fn child_kill(mut c: Worker) needs { Runtime } {
 
 fn spawn_common(program: str, kind: u64, arg: str, budget: bool, graph_fd: i32,
                 context_dir: str, pass1: i32, pass2: i32, stdin_pipe: bool,
-                stdout_pipe: bool, stderr_mode: u64, stdout_target: i32) -> Option<Worker>
+                stdout_pipe: bool, stderr_mode: u64, stdout_target: i32,
+                trim: str) -> Option<Worker>
     needs { Runtime, DriverFile, std.sys.Env, std.mem.Arena } {
     let in_pipe: [i32; 2] = [-1, -1]
     let out_pipe: [i32; 2] = [-1, -1]
@@ -309,6 +312,7 @@ fn spawn_common(program: str, kind: u64, arg: str, budget: bool, graph_fd: i32,
     let arg_c = path_c(arg)
     let context_c = if context_dir != "" { path_c(context_dir) } else { c"" }
     let graph_c = if graph_fd >= 0 { path_c(std.text.show(graph_fd)) } else { c"" }
+    let trim_c = if trim != "" { path_c(trim) } else { c"" }
     let unset_cs: Vec<std.ffi.CStr> = []
     if kind == 0 || kind == 1 {
         for pair in std.sys.Env.vars() {
@@ -360,8 +364,11 @@ fn spawn_common(program: str, kind: u64, arg: str, budget: bool, graph_fd: i32,
             let _ = Runtime.setenv(c"LULABYE_DECODE", c"context", 1)
             let _ = Runtime.setenv(c"LULABYE_CONTEXT", context_c, 1)
         }
-        if kind == 0 {
+        if trim != "" { let _ = Runtime.setenv(c"LULABYE_VAD_TRIM", trim_c, 1) }
+        if kind == 0 || kind == 6 {
             let _ = Runtime.execl3(program_c, program_c, c"file", arg_c, c"--raw", 0)
+        } else if kind == 8 {
+            let _ = Runtime.execl3(program_c, program_c, c"edges", arg_c, c"--raw", 0)
         } else if kind == 1 || kind == 2 || kind == 3 {
             let _ = Runtime.execl1(program_c, program_c, arg_c, 0)
         } else if kind == 4 {
@@ -387,15 +394,35 @@ fn spawn_common(program: str, kind: u64, arg: str, budget: bool, graph_fd: i32,
 }
 
 fn spawn_worker(program: str, arg: str, budget: bool, graph_fd: i32,
-                context_dir: str, pass_audio: i32, pass_gate: i32) -> Option<Worker>
+                context_dir: str, pass_audio: i32, pass_gate: i32, trim: str) -> Option<Worker>
     needs { Runtime, DriverFile, std.sys.Env, std.mem.Arena } {
     // kind 0 worker, stderr null
-    spawn_common(program, 0, arg, budget, graph_fd, context_dir, pass_audio, pass_gate, true, true, 1, -1)
+    spawn_common(program, 0, arg, budget, graph_fd, context_dir, pass_audio, pass_gate, true, true, 1, -1, trim)
 }
 
 fn spawn_warm(program: str, path: str, graph_fd: i32, pass_audio: i32, pass_gate: i32) -> Option<Worker>
     needs { Runtime, DriverFile, std.sys.Env, std.mem.Arena } {
-    spawn_common(program, 1, path, true, graph_fd, "", pass_audio, pass_gate, true, true, 1, -1)
+    spawn_common(program, 1, path, true, graph_fd, "", pass_audio, pass_gate, true, true, 1, -1, "")
+}
+
+fn spawn_vad(program: str, path: str, pass_audio: i32, graph_fd: i32) -> Option<Worker>
+    needs { Runtime, DriverFile, std.sys.Env, std.mem.Arena } {
+    spawn_common(program, 6, path, true, graph_fd, "", pass_audio, graph_fd, false, true, 1, -1, "")
+}
+
+fn spawn_vad_edges(program: str, path: str, pass_audio: i32, graph_fd: i32) -> Option<Worker>
+    needs { Runtime, DriverFile, std.sys.Env, std.mem.Arena } {
+    spawn_common(program, 8, path, true, graph_fd, "", pass_audio, graph_fd, false, true, 1, -1, "")
+}
+
+fn spawn_vad_stream(program: str, graph_fd: i32) -> Option<Worker>
+    needs { Runtime, DriverFile, std.sys.Env, std.mem.Arena } {
+    spawn_common(program, 1, "stream", true, graph_fd, "", graph_fd, -1, true, true, 1, -1, "")
+}
+
+fn trim_string(args: RunArgs) -> str {
+    if args.trim_end == 0 { return "" }
+    std.text.concat(std.text.show(args.trim_start), std.text.concat(":", std.text.show(args.trim_end)))
 }
 
 fn cleanup_workers(mut jobs: Vec<Worker>) needs { Runtime } {
@@ -465,7 +492,7 @@ fn start_named(app: App, mut jobs: Vec<Worker>, name: str, path: str, args: RunA
     let graph_fd = if args.accurate { args.gate_fd } else { -1 }
     let context_dir = if name == "medium" { data_model_path(app.root, "context") } else { "" }
     let pass_gate = if args.accurate { args.gate_fd } else { -1 }
-    if spawn_worker(program, path, true, graph_fd, context_dir, pass_audio, pass_gate) is .Some(w) {
+    if spawn_worker(program, path, true, graph_fd, context_dir, pass_audio, pass_gate, trim_string(args)) is .Some(w) {
         w.name = name.clone()
         jobs.push(w)
         return true
@@ -515,6 +542,64 @@ fn tail_all_zero(fd: i32, offset: i64, count: u64) -> bool needs { Runtime } {
         read_total = read_total + got.to_u64()
     }
     true
+}
+
+fn put_u64_le(mut out: Vec<u8>, value: u64) {
+    for i in 0..8 {
+        out.push(((value >> (i * 8)).to_u8()) & 0xff)
+    }
+}
+
+fn parse_vad_bounds(text: str, mut out: [u64;2]) -> bool {
+    let vals: [u64;2] = [0;2]
+    let count: u64 = 0
+    let cur: u64 = 0
+    let digits: u64 = 0
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        if b >= 48 && b <= 57 {
+            cur = cur * 10 + (b - 48).to_u64()
+            digits = digits + 1
+        } else if b == 32 || b == 10 || b == 13 || b == 9 {
+            if digits > 0 {
+                if count >= 2 { return false }
+                vals[count] = cur
+                count = count + 1
+                cur = 0
+                digits = 0
+            }
+        } else {
+            return false
+        }
+    }
+    if digits > 0 {
+        if count >= 2 { return false }
+        vals[count] = cur
+        count = count + 1
+    }
+    if count != 2 || vals[0] >= vals[1] { return false }
+    out[0] = vals[0]
+    out[1] = vals[1]
+    true
+}
+
+fn run_vad(app: App, path: str, pass_audio: i32, graph_fd: i32, mut out: [u64;2]) -> bool
+    needs { Runtime, DriverFile, std.sys.Env, std.sys.Clock, std.mem.Arena } {
+    let program = std.path.join(app.root, std.path.join("vad", "worker"))
+    let jobs: Vec<Worker> = []
+    match spawn_vad(program, path, pass_audio, graph_fd) {
+        .Some(w) => {
+            let mut_w = w
+            mut_w.name = "vad".clone()
+            jobs.push(mut_w)
+        }
+        .None => { return false }
+    }
+    let text = match receive_named(mut jobs, "vad", 40000) {
+        .Some(t) => t
+        .None => { cleanup_workers(mut jobs); return false }
+    }
+    parse_vad_bounds(text, mut out)
 }
 
 fn put_u16_le(mut out: Vec<u8>, value: u16) {
@@ -579,7 +664,7 @@ fn validate_text(text: str) -> bool {
 fn deliver(args: RunArgs, text: str) -> bool needs { Runtime, DriverFile, std.sys.Env, std.sys.Clock, std.mem.Arena } {
     let data = str_bytes(text)
     if args.type_it {
-        if spawn_common("wtype", 4, "", false, -1, "", -1, -1, true, false, 0, -1) is .Some(w) {
+        if spawn_common("wtype", 4, "", false, -1, "", -1, -1, true, false, 0, -1, "") is .Some(w) {
             return deliver_child(mut w, data, 30000)
         }
         return false
@@ -590,7 +675,7 @@ fn deliver(args: RunArgs, text: str) -> bool needs { Runtime, DriverFile, std.sy
         out.push(10)
         return write_fd_bytes(1, out)
     }
-    if spawn_common("wl-copy", 5, "", false, -1, "", -1, -1, true, false, 0, -1) is .Some(w) {
+    if spawn_common("wl-copy", 5, "", false, -1, "", -1, -1, true, false, 0, -1, "") is .Some(w) {
         return deliver_child(mut w, data, 10000)
     }
     false
@@ -753,7 +838,7 @@ fn infer_texts(app: App, texts: [str], vocab: Vocab) -> Option<Map<str, f64>>
     }
     let program = std.path.join(app.root, "electra/infer")
     let model = data_model_path(app.root, "electra/model.blob")
-    let child = spawn_common(program, 3, model, false, -1, "", -1, -1, true, true, 0, -1)
+    let child = spawn_common(program, 3, model, false, -1, "", -1, -1, true, true, 0, -1, "")
     if child is .None { return .None }
     let mut_c = child ?? Worker {
         name: "", pid: -1, in_fd: -1, out_fd: -1, err_fd: -1, exited: true, exit_code: 1
@@ -929,7 +1014,7 @@ fn start_missing(app: App, mut jobs: Vec<Worker>, name: str, path: str, args: Ru
     let graph_fd = if args.accurate { args.gate_fd } else { -1 }
     let context_dir = if name == "medium" { data_model_path(app.root, "context") } else { "" }
     let pass_gate = if args.accurate { args.gate_fd } else { -1 }
-    match spawn_worker(program, path, true, graph_fd, context_dir, pass_audio, pass_gate) {
+    match spawn_worker(program, path, true, graph_fd, context_dir, pass_audio, pass_gate, trim_string(args)) {
         .Some(w) => {
             let mut_w = w
             mut_w.name = name.clone()
@@ -1076,10 +1161,13 @@ fn process_transcribe(app: App, args: RunArgs, path: str, pass_audio: i32, gate_
         .None => { return .None }
     }
     if !streamed_pending {
+        let plan: Vec<u8> = []
+        plan.push(3)
+        put_u64_le(mut plan, args.trim_start)
+        put_u64_le(mut plan, if args.trim_end > args.trim_start { args.trim_end } else { args.trim_start + 1 })
         for i in 0..jobs.len() {
             if jobs[i].in_fd >= 0 {
-                let one: [u8; 1] = [1]
-                if !write_all_fd(jobs[i].in_fd, one) { return .None }
+                if !write_fd_bytes(jobs[i].in_fd, plan.clone()) { return .None }
             }
         }
     }
@@ -1136,6 +1224,10 @@ fn dispatch(mut args: RunArgs, app: App) -> bool
     args.gate_fd = gate
     let ok = false
     if args.command == "file" {
+        let bounds: [u64;2] = [0;2]
+        if !run_vad(app, args.audio, -1, gate, mut bounds) { return false }
+        args.trim_start = bounds[0]
+        args.trim_end = bounds[1]
         let jobs: Vec<Worker> = []
         match process_transcribe(app, args, args.audio, -1, gate, false, false, mut jobs) {
             .Some(text) => {
@@ -1147,13 +1239,13 @@ fn dispatch(mut args: RunArgs, app: App) -> bool
             .None => { ok = false }
         }
     } else {
-        ok = capture(app, args, gate)
+        ok = capture(app, mut args, gate)
     }
     if gate >= 0 { let _ = Runtime.close(gate) }
     ok
 }
 
-fn capture(app: App, args: RunArgs, gate_fd: i32) -> bool
+fn capture(app: App, mut args: RunArgs, gate_fd: i32) -> bool
     needs { Runtime, DriverFile, std.sys.Env, std.sys.Clock, std.mem.Arena } {
     let audio_fd = Runtime.memfd_create(c"lulabye", 1)
     if audio_fd < 0 { return false }
@@ -1162,7 +1254,7 @@ fn capture(app: App, args: RunArgs, gate_fd: i32) -> bool
     let warm: Vec<Worker> = []
     defer { cleanup_workers(mut warm) }
     let record_prog = std.path.join(app.root, "record")
-    let record_opt = spawn_common(record_prog, 2, args.command, false, -1, "", -1, -1, true, false, 2, audio_fd)
+    let record_opt = spawn_common(record_prog, 2, args.command, false, -1, "", -1, -1, true, false, 2, audio_fd, "")
     if record_opt is .None { return false }
     let mut_rec = record_opt ?? Worker {
         name: "record", pid: -1, in_fd: -1, out_fd: -1, err_fd: -1, exited: true, exit_code: 1
@@ -1185,7 +1277,21 @@ fn capture(app: App, args: RunArgs, gate_fd: i32) -> bool
             }
         }
     }
+    let vad_jobs: Vec<Worker> = []
+    if args.command != "stop" {
+        let vad_program = std.path.join(app.root, std.path.join("vad", "worker"))
+        match spawn_vad_stream(vad_program, gate_fd) {
+            .Some(w) => {
+                let mut_w = w
+                mut_w.name = "vad".clone()
+                vad_jobs.push(mut_w)
+            }
+            .None => { return false }
+        }
+    }
+    defer { cleanup_workers(mut vad_jobs) }
     let sent: u64 = 0
+    let sent_vad: u64 = 0
     let stream_mode = false
     let stream_broken = false
     let ready: i32 = -2
@@ -1198,6 +1304,12 @@ fn capture(app: App, args: RunArgs, gate_fd: i32) -> bool
         }
         let total = path_size(path)
         let current = if total > 44 { (total - 44).to_u64() } else { 0 }
+        if vad_jobs.len() > 0 && current > sent_vad {
+            match pump_warm(mut vad_jobs, audio_fd, sent_vad, current) {
+                .Some(value) => { sent_vad = value }
+                .None => { return false }
+            }
+        }
         if warm.len() > 0 && !stream_broken {
             if !stream_mode && current >= 528000 {
                 if send_byte_jobs(mut warm, 2) { stream_mode = true }
@@ -1229,6 +1341,42 @@ fn capture(app: App, args: RunArgs, gate_fd: i32) -> bool
     let size = size_i.to_u64()
     let header = wav_header(size.to_u32())
     if Runtime.pwrite(audio_fd, header, 44, 0) != 44 { return false }
+    let full_samples = size / 4
+    if args.command != "stop" {
+        if full_samples > 320000 {
+            // Long recording: kill the streaming VAD and scan only 8 s at each
+            // edge (fallback to full inside the worker when needed).
+            cleanup_workers(mut vad_jobs)
+            vad_jobs.clear()
+            let vad_program = std.path.join(app.root, std.path.join("vad", "worker"))
+            match spawn_vad_edges(vad_program, path, audio_fd, gate_fd) {
+                .Some(w) => {
+                    let mut_w = w
+                    mut_w.name = "vad".clone()
+                    vad_jobs.push(mut_w)
+                }
+                .None => { return false }
+            }
+        } else {
+            if size > sent_vad {
+                match pump_warm(mut vad_jobs, audio_fd, sent_vad, size) {
+                    .Some(value) => { sent_vad = value }
+                    .None => { return false }
+                }
+            }
+            for i in 0..vad_jobs.len() {
+                if vad_jobs[i].in_fd >= 0 {
+                    let _ = Runtime.close(vad_jobs[i].in_fd)
+                    vad_jobs[i].in_fd = -1
+                }
+            }
+        }
+    }
+    // Start decoding on the full audio while VAD finishes in parallel. If VAD
+    // rejects, discard; if conservative trimming changes the bounds, rerun
+    // fresh on the trimmed bounds below.
+    args.trim_start = 0
+    args.trim_end = full_samples
     let streamed_pending = false
     if warm.len() > 0 && !stream_broken && stream_mode {
         let ok = true
@@ -1265,6 +1413,24 @@ fn capture(app: App, args: RunArgs, gate_fd: i32) -> bool
             let fresh: Vec<Worker> = []
             text_opt = process_transcribe(app, args, path, audio_fd, gate_fd, false, false, mut fresh)
         }
+    }
+    let bounds: [u64;2] = [0;2]
+    if args.command != "stop" {
+        let vad_text = match receive_named(mut vad_jobs, "vad", 40000) {
+            .Some(t) => t
+            .None => { return false }
+        }
+        if !parse_vad_bounds(vad_text, mut bounds) { return false }
+    } else {
+        bounds[0] = 0
+        bounds[1] = full_samples
+    }
+    if bounds[0] != 0 || bounds[1] != full_samples {
+        cleanup_workers(mut warm)
+        args.trim_start = bounds[0]
+        args.trim_end = bounds[1]
+        let fresh: Vec<Worker> = []
+        text_opt = process_transcribe(app, args, path, audio_fd, gate_fd, false, false, mut fresh)
     }
     let text = match text_opt {
         .Some(t) => t
@@ -1442,6 +1608,8 @@ fn parse_args(args: [str], app: App) -> Option<RunArgs> {
         raw: raw
         type_it: type_it
         gate_fd: -1
+        trim_start: 0
+        trim_end: 0
     })
 }
 
@@ -1485,7 +1653,8 @@ fn entry_run() -> u8 needs { Runtime, DriverFile, std.sys.Env, std.sys.Clock, st
         return 2
     }
     let run_args = parsed ?? RunArgs {
-        command: "", audio: "", accurate: false, style: "", raw: false, type_it: false, gate_fd: -1
+        command: "", audio: "", accurate: false, style: "", raw: false, type_it: false, gate_fd: -1,
+        trim_start: 0, trim_end: 0
     }
     if dispatch(mut run_args, app) { return 0 }
     write_all_fd(2, "lulabye failed. Check the NPU, audio, vocabulary and desktop tools.\n")

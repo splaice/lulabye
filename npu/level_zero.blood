@@ -89,6 +89,55 @@ fn electra_argument(a: [u32], i: u64) -> bool {
     a[76]==1 && a[77]==128
 }
 
+fn vad_argument(a: [u32], i: u64) -> bool {
+    if a[72] != 1 || a[73] != 1 || a[74] != 1 || a[76] != 1 { return false }
+    if i == 0 {
+        return a[68]==0 && a[69]==1 && a[70]==576 && a[71]==1 && a[77]==193
+    }
+    if i == 1 {
+        return a[68]==0 && a[69]==2 && a[70]==1 && a[71]==128 && a[77]==128
+    }
+    if i == 2 {
+        return a[68]==1 && a[69]==1 && a[70]==1 && a[71]==1 && a[77]==193
+    }
+    if i == 3 {
+        return a[68]==1 && a[69]==2 && a[70]==1 && a[71]==128 && a[77]==128
+    }
+    false
+}
+
+// VAD graph: input [1,576] f32, state [2,1,128] f32, output [1,1] f32,
+// stateN [2,1,128] f32. Host buffer offsets are 256-byte aligned.
+fn open_vad_graph(blob: u64, length: u64, mut r: [u64]) -> bool needs { Inference } {
+    let n: [u32;1] = [1]
+    let d: [u64;1] = [0]
+    if Inference.drivers(mut n,mut d,[131105,0,2])!=0 || n[0]!=1 { return false }
+    if Inference.devices(d[0],mut n,mut r[1..2])!=0 || n[0]!=1 { return false }
+    let api: [u64;23] = [0;23]
+    if !graph_api(d[0],mut api) || Inference.context(d[0],[13,0,0],mut r[0..1])!=0 { return false }
+    r[6] = api[1]
+    let ctx = r[0]
+    let device = r[1]
+    if Inference.create(api[16],ctx,device,[14,0,1,length,blob,0,4],mut r[2..3])!=0 { return false }
+    let graph = r[2]
+    let props: [u64;3] = [16,0,0]
+    if Inference.properties(api[21],graph,mut props)!=0 || props[2] != (2u64<<32)+4 { return false }
+    if Inference.graph_op(api[22],graph)!=0 { return false }
+    let offsets: [u64;4] = [0,2560,4608,4864]
+    if Inference.allocate(ctx,[22,0,0],8192,64,mut r[3..4])!=0 || r[3]==0 { return false }
+    for i in 0..4 {
+        let arg: [u32;78] = [0;78]
+        arg[0] = 4
+        if Inference.argument(api[3],graph,i.to_u32(),mut arg)!=0 || !vad_argument(arg,i) { return false }
+        if Inference.bind(api[4],graph,i.to_u32(),r[3]+offsets[i])!=0 { return false }
+    }
+    let group: [u64;5] = [6,0,0,0,0]
+    if Inference.groups(device,mut n,mut group)!=0 || n[0]!=1 || (group[2]&1)==0 { return false }
+    if Inference.queue(ctx,device,[14,0,0,1u64<<32,0],mut r[4..5])!=0 ||
+        Inference.list(ctx,device,[15,0,0],mut r[5..6])!=0 { return false }
+    Inference.append(api[6],r[5],graph,0,0,0,0)==0 && Inference.seal(r[5])==0
+}
+
 fn open_network(blob: u64, length: u64, shape: [u32;4], electra: bool, mut r: [u64]) -> bool needs { Inference } {
     if shape[0].to_u64()*shape[1].to_u64() > 64000 || shape[2].to_u64()*shape[3].to_u64() > 205000 { return false }
     let n: [u32;1] = [1]

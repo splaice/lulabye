@@ -40,7 +40,7 @@ echo '7693b3e555f45930275e2c59a6ec6c8da1d95b4f71719b303a0b7ae0473ec611  app/cont
 PYTHONPATH="$work/sdk/python" OPENBLAS_NUM_THREADS=1 \
   LD_LIBRARY_PATH="$work/sdk/runtime/lib/intel64:$work/sdk/runtime/3rdparty/tbb/lib" \
   uv run --no-project --isolated --python 3.12 \
-  --with numpy==2.5.5 --with msgpack==1.1.2 python "$root/tools/models.py" "$work/app"
+  --with numpy==2.5.5 --with msgpack==1.1.2 --with onnx==1.24.0 python "$root/tools/models.py" "$work/app"
 (cd "$work/app" && sha256sum -c models.sha256)
 ffmpeg -v error -i /usr/share/sounds/alsa/Front_Center.wav -ar 16000 -ac 1 sample.wav
 unset LULABYE_MODE LULABYE_CONFIG LULABYE_DECODE LULABYE_CONTEXT LULABYE_GRAPH_FD

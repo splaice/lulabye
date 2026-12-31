@@ -21,6 +21,14 @@ class RuntimeFixture(unittest.TestCase):
             worker.parent.mkdir()
             worker.write_text('#!/bin/sh\ncat "$2"\n')
             worker.chmod(0o700)
+        vad = self.root / "vad/worker"
+        vad.parent.mkdir()
+        vad.write_text(
+            '#!/bin/sh\n'
+            'if [ "${1-}" = stream ]; then cat >/dev/null; fi\n'
+            'printf "0 4000\\n"\n'
+        )
+        vad.chmod(0o700)
 
     def run_app(self, *args, style="email"):
         return subprocess.run(
@@ -135,6 +143,12 @@ class Verbatim(RuntimeFixture):
             self.replay("hello,, world..", "--raw").stdout,
             "hello,, world..\n",
         )
+
+    def test_vad_rejection_fails_closed(self):
+        (self.root / "vad/worker").write_text("#!/bin/sh\nexit 1\n")
+        result = self.replay("hello", "--mode", "accurate")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(result.stdout)
 
     def test_invalid_context_config_fails_closed(self):
         (self.root / "vocabulary.toml").write_text('[context]\nterms = "GitHub"\n')

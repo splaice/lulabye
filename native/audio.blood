@@ -34,3 +34,40 @@ fn read_audio(path: str, mut len: [u64]) -> Vec<f32> needs { AudioFile, Files, s
     len[0] = frames
     move audio
 }
+// Optional VAD plan passed by the driver as "start:end" sample bounds.
+fn vad_trim_bounds(recorded: u64, mut out: [u64;2]) -> bool needs { std.sys.Env } {
+    let text = env("LULABYE_VAD_TRIM")
+    if text == "" {
+        out[0] = 0
+        out[1] = recorded
+        return true
+    }
+    let colon: i64 = -1
+    for i in 0..text.len() {
+        if text.byte(i) == 58 {
+            if colon >= 0 { return false }
+            colon = i.to_i64()
+        }
+    }
+    if colon <= 0 || colon + 1 >= text.len().to_i64() { return false }
+    let left: u64 = 0
+    let right: u64 = 0
+    let i: u64 = 0
+    while i < colon.to_u64() {
+        let b = text.byte(i)
+        if b < 48 || b > 57 { return false }
+        left = left * 10 + (b - 48).to_u64()
+        i = i + 1
+    }
+    i = colon.to_u64() + 1
+    while i < text.len() {
+        let b = text.byte(i)
+        if b < 48 || b > 57 { return false }
+        right = right * 10 + (b - 48).to_u64()
+        i = i + 1
+    }
+    if left >= right || right > recorded { return false }
+    out[0] = left
+    out[1] = right
+    true
+}

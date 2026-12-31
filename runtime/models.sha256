@@ -9,3 +9,4 @@ bbd6a006aed9a388eca8ad45b34c3bd2dc393f6f5188164b3a5a93088ce6f884  .build/quality
 7693b3e555f45930275e2c59a6ec6c8da1d95b4f71719b303a0b7ae0473ec611  .build/quality/lex/context
 07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3  .build/quality/electra/vocab.txt
 d6ebd5ca331ede6d70801bbe7041aeab790cfe155a0fcbb834445d1957864201  .build/quality/electra/model.blob
+97b5240a20e8a890f7704cd5479462a9a0558a160153744c4c95a6d6d2309d12  .build/quality/vad/model.blob

@@ -110,6 +110,10 @@ open("received", "wb").write(data)
                     mock = test/"fastconformer/worker"
                     mock.write_text("#!/bin/sh\necho 'Um, Friday, I mean Saturday. New paragraph. Actually, make that four.'\n")
                     mock.chmod(0o700)
+                    (test/"vad").mkdir()
+                    vad_stub = test/"vad/worker"
+                    vad_stub.write_text("#!/bin/sh\nif [ \"${1-}\" = stream ]; then cat >/dev/null; fi\nprintf '0 4000\\n'\n")
+                    vad_stub.chmod(0o700)
                     for name in ("received","ready"):
                         (d/name).unlink(missing_ok=True)
                     with sp.Popen(["foot","-c","/dev/null",d/"receiver"],cwd=d,env=env,

@@ -1,0 +1,226 @@
+namespace lulabye
+
+extern service StreamIn {
+    fn read_f32(fd: i32, @ptr mut audio: [f32], bytes: u64) -> i64 = "read"
+}
+
+@derive(Copy)
+struct VadScan {
+    first_sample: u64
+    last_sample: u64
+    sustained: bool
+    have: bool
+}
+
+fn scan_range(request: [u64], audio: [f32], from: u64, to: u64) -> VadScan needs { Inference } {
+    let state: [f32;256] = [0.0;256]
+    let context: [f32;64] = [0.0;64]
+    let input: [f32;576] = [0.0;576]
+    let output: [f32;1] = [0.0;1]
+    let frame: u64 = 0
+    let first_start: u64 = 0
+    let last_end: u64 = 0
+    let have_run = false
+    let run_start: u64 = 0
+    let run_len: u64 = 0
+    let sustained = false
+    let pos: u64 = from
+    while pos < to {
+        for i in 0..64 { input[i] = context[i] }
+        for i in 0..512 {
+            input[64 + i] = if pos + i < to { audio[pos + i] } else { 0.0 }
+        }
+        Inference.write_data(request[3], input, 576 * 4)
+        Inference.write_data(request[3] + 2560, state, 256 * 4)
+        if infer(request) != 0 {
+            return VadScan { first_sample: from, last_sample: from, sustained: false, have: false }
+        }
+        Inference.read_data(mut output, request[3] + 4608, 4)
+        Inference.read_data(mut state, request[3] + 4864, 256 * 4)
+        for i in 0..64 { context[i] = input[512 + i] }
+        if output[0] >= 0.5 {
+            if run_len == 0 { run_start = frame }
+            run_len = run_len + 1
+            if run_len >= 8 { sustained = true }
+        } else {
+            if run_len >= 2 {
+                if !have_run { first_start = run_start; have_run = true }
+                last_end = frame
+            }
+            run_len = 0
+        }
+        frame = frame + 1
+        pos = pos + 512
+    }
+    if run_len >= 2 {
+        if !have_run { first_start = run_start; have_run = true }
+        last_end = frame
+    }
+    let first = from + first_start * 512
+    let last = from + last_end * 512
+    VadScan {
+        first_sample: if first < to { first } else { to }
+        last_sample: if last < to { last } else { to }
+        sustained: sustained
+        have: have_run
+    }
+}
+
+// One NPU Silero VAD pass. File mode prints "start end" sample bounds or exits
+// 1 when no sustained speech is present. Edge mode scans 8 s at each end first
+// and falls back to a full scan when an edge has no sustained speech. Stream
+// mode reads raw f32 PCM from stdin so capture can overlap VAD with recording.
+fn run() -> u8 needs { Files, AudioFile, Inference, StreamIn, std.sys.Env, std.mem.Arena, std.os.Libc } {
+    let args = std.os.args()
+    if args.len() < 1 { return 11 }
+    let streaming = args.len() == 1 && args[0] == "stream"
+    let edge_mode = args.len() >= 2 && args[0] == "edges"
+    let file_mode = args.len() >= 2 && args[0] == "file"
+    if !streaming && !edge_mode && !file_mode { return 11 }
+    let exe = std.os.self_path() catch { std.os.Errno { .. } => { return 12 } }
+    let root = std.path.parent(exe) catch { std.NotFound { .. } => { return 13 } }
+    let recorded: [u64;1] = [0]
+    let audio = if streaming { Vec.filled(0, 0.0f32) } else { read_audio(args[1], mut recorded) }
+    if !streaming && (recorded[0] < 4000 || recorded[0] > audio.len()) { return 14 }
+    let blob_path = model_asset(root, "model.blob")
+    let fd = Files.open(path_c(blob_path), 524288, 0)
+    if fd < 0 { return 15 }
+    defer { Files.close(fd) }
+    let size = Files.seek(fd, 0, 2)
+    if size <= 0 || size > 134217728 { return 16 }
+    let blob = Files.map(0, size.to_u64(), 1, 1, fd, 0)
+    if blob == std.u64.MAX || blob == 0 { return 17 }
+    defer { Files.unmap(blob, size.to_u64()) }
+    let gate: i32 = 0
+    let gate_text = env("LULABYE_GRAPH_FD")
+    if gate_text != "" {
+        if gate_text.len() > 7 { return 18 }
+        for i in 0..gate_text.len() {
+            let ch = gate_text.byte(i)
+            if ch < 48 || ch > 57 { return 18 }
+            gate = gate * 10 + (ch - 48).to_i32()
+        }
+        if gate < 3 || Files.lock_region(gate, 1, 0) != 0 { return 18 }
+    }
+    let length = native_length(blob, size.to_u64())
+    // OpenVINO 2026 VAD cache pads the native payload by 7 bytes beyond the
+    // tail length field; the 136-byte cache trailer is still authoritative.
+    if length == 0 && size.to_u64() > 136 { length = size.to_u64() - 136 }
+    if length == 0 { return 18 }
+    let request: [u64;7] = [0;7]
+    let opened = open_vad_graph(blob, length, mut request)
+    if gate != 0 { let _ = Files.lock_region(gate, 0, 0) }
+    if !opened { close_request(request); return 19 }
+    defer { close_request(request) }
+
+    let samples: u64 = recorded[0]
+    let first_sample: u64 = 0
+    let last_sample: u64 = 0
+    let sustained = false
+    let have_run = false
+    if streaming {
+        let state: [f32;256] = [0.0;256]
+        let context: [f32;64] = [0.0;64]
+        let input: [f32;576] = [0.0;576]
+        let output: [f32;1] = [0.0;1]
+        let buf = Vec.filled(512, 0.0f32)
+        let pending: u64 = 0
+        let eof = false
+        let frame: u64 = 0
+        let first_start: u64 = 0
+        let last_end: u64 = 0
+        let have_local = false
+        let run_start: u64 = 0
+        let run_len: u64 = 0
+        let total: u64 = 0
+        while true {
+            while pending < 512 && !eof {
+                let got = StreamIn.read_f32(0, mut buf[pending..512], (512 - pending) * 4)
+                if got < 0 { return 20 }
+                if got == 0 { eof = true }
+                else if got % 4 != 0 { return 20 }
+                else { pending = pending + (got / 4).to_u64() }
+            }
+            if pending == 0 && eof { break }
+            let count = pending
+            for i in count..512 { buf[i] = 0.0 }
+            for i in 0..64 { input[i] = context[i] }
+            for i in 0..512 { input[64 + i] = buf[i] }
+            Inference.write_data(request[3], input, 576 * 4)
+            Inference.write_data(request[3] + 2560, state, 256 * 4)
+            if infer(request) != 0 { return 20 }
+            Inference.read_data(mut output, request[3] + 4608, 4)
+            Inference.read_data(mut state, request[3] + 4864, 256 * 4)
+            for i in 0..64 { context[i] = input[512 + i] }
+            if output[0] >= 0.5 {
+                if run_len == 0 { run_start = frame }
+                run_len = run_len + 1
+                if run_len >= 8 { sustained = true }
+            } else {
+                if run_len >= 2 {
+                    if !have_local { first_start = run_start; have_local = true }
+                    last_end = frame
+                }
+                run_len = 0
+            }
+            frame = frame + 1
+            total = total + count
+            pending = 0
+            if eof { break }
+        }
+        if run_len >= 2 {
+            if !have_local { first_start = run_start; have_local = true }
+            last_end = frame
+        }
+        samples = total
+        have_run = have_local
+        let first = first_start * 512
+        let last = last_end * 512
+        first_sample = if first < samples { first } else { samples }
+        last_sample = if last < samples { last } else { samples }
+    } else {
+        let done = false
+        if edge_mode && samples > 320000 {
+            let edge_len: u64 = 128000
+            let head = scan_range(request, audio, 0, edge_len)
+            if head.sustained && head.have {
+                let tail = scan_range(request, audio, samples - edge_len, samples)
+                if tail.sustained && tail.have {
+                    done = true
+                    sustained = true
+                    have_run = true
+                    first_sample = head.first_sample
+                    last_sample = tail.last_sample
+                }
+            }
+        }
+        if !done {
+            let full = scan_range(request, audio, 0, samples)
+            sustained = full.sustained
+            have_run = full.have
+            first_sample = full.first_sample
+            last_sample = full.last_sample
+        }
+    }
+    if !sustained || !have_run || samples < 4000 { return 1 }
+    let start = if first_sample >= 16000 {
+        if first_sample > 8000 { first_sample - 8000 } else { 0 }
+    } else { 0 }
+    let end = if samples - last_sample >= 16000 {
+        if last_sample + 8000 < samples { last_sample + 8000 } else { samples }
+    } else { samples }
+    let line = std.text.concat(std.text.show(start), " ")
+    let line = std.text.concat(line, std.text.show(end))
+    let line = std.text.concat(line, "\n")
+    if Files.write(1, line) != line.len().to_i64() { return 21 }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.Unsafe } {
+        provide { std.sys.Host, std.os.Libc, std.mem.Arena, Files, AudioFile, Inference, StreamIn } {
+            Files.mallopt(-8, 2)
+            run()
+        }
+    }
+}

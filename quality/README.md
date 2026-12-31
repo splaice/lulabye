@@ -224,3 +224,69 @@ digests, runtime version/commit, binary and model-manifest SHA-256 digests,
 CPU model, methodology and limitations. Because the technical corpus is
 single-speaker and the hotword list is oracle-derived, these numbers are a
 regression and feasibility screen, not an independent population estimate.
+
+## VAD prototype (M006)
+
+`vad.py` is a research prototype, not production runtime code. It pins
+[Silero VAD](https://github.com/snakers4/silero-vad) revision
+`446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4` (model SHA-256
+`f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31`, MIT),
+extracts the 16 kHz branch, fixes input `[1,576]` and state `[2,1,128]`, and
+runs it on the local Intel NPU through the local OpenVINO SDK. Raw results are
+in [evidence/vad-results.json](evidence/vad-results.json).
+
+```sh
+PYTHONPATH=quality .build/quality/env/bin/python -B quality/vad.py \
+  --device NPU --app /usr/bin/lulabye \
+  --out quality/evidence/vad-results.json
+```
+
+The prototype rejected digital silence (3/3) and synthetic white noise (2/2),
+but false-accepted a 224 ms synthetic hum burst (1/6 non-speech) and naive
+0.5-threshold edge trimming regressed technical WER from 11.64% to 12.81% (52
+changed clips). On the long fixture it found 30/37 pause segments versus 16/22
+energy chunks, with left-context boundary WER not yet evaluated. It is
+**not integrated into production**; see the M006 finding for gates and next
+steps.
+
+## Refined VAD policy (M007)
+
+`vad_refine.py` evaluates the refined prototype policy and writes
+[evidence/vad-refined-results.json](evidence/vad-refined-results.json):
+
+```sh
+just vad-refine
+```
+
+- Rejection requires probability >=0.5 sustained for **~256 ms** (8 frames).
+  Result: **0/6 false accepts** on digital silence, white noise and hum; **0
+  speech rejects** across all 155 speech clips.
+- Trimming only removes leading/trailing silence **>=1.0 s** and keeps **0.5 s**
+  context. Result: overall WER 8.283% -> 8.197%; clean/noisy unchanged,
+  conversational 8.929% -> 7.738%, technical unchanged at 11.641% (8 changed
+  clips across all speech). No WER regression.
+- Pause cuts use active runs padded **0.1 s** (unpadded cuts regress). Padded
+  VAD cuts beat current energy chunking on both long fixtures: 110 s 2.933% ->
+  **2.346%**, 150 s 2.826% -> **2.391%**. Repeated NPU run difference was 0.0;
+  NPU/CPU prototype parity differed on one clip (max probability 0.428), which
+  matters only if CPU fallback is considered.
+
+This clears the prototype regressions and supports inclusion, subject to
+production worker RSS/preload/P95 and packaging/license gates in M007's
+finding. No production runtime code changed yet.
+
+## Production VAD integration (M008)
+
+The refined rejection + conservative edge-trimming subset is now integrated in
+the production Blood runtime (`runtime/vad_worker.blood`, `npu/level_zero.blood`,
+`runtime/blood/driver.blood` and worker trim handling). File and capture
+requests run one NPU Silero VAD pass; capture streams audio to a preloaded VAD
+worker and overlaps speculative ASR, rerunning on trimmed bounds only when
+conservative long-edge trimming changes them. Pause-cut segmentation remains a
+deferred flag path.
+
+Verification: 68 Python tests passed; `just verify` 4/4 Local PASS; public
+`test-install` passed with 7 model blobs; bounded capture replay stayed within
+long latency/memory limits (see M008 finding). Technical Fast WER moved by +2
+errors on the single-speaker technical corpus and the full G002/G003 matrix
+refresh remains before release. See [M008 finding](../.agents/research/findings/M008-vad-integration.md).

@@ -13,7 +13,11 @@ fn speech_end(audio: [f32]) -> u64 {
 pub fn transcribe(blob: u64, size_bytes: u64, tokens: [u8], recorded: u64, mut audio: [f32], mut result: [u8]) -> u64 needs { Libm, Inference, std.sys.Clock, std.sys.Env, Files, std.mem.Arena } {
     if recorded > audio.len() { return 0 }
     if recorded < 4000 { return 0 }
-    let samples = speech_end(audio[0..recorded])
+    let bounds: [u64;2] = [0;2]
+    if !vad_trim_bounds(recorded, mut bounds) { return 0 }
+    let source = audio[bounds[0]..bounds[1]]
+    if source.len() < 4000 { return 0 }
+    let samples = speech_end(source)
     if samples == 0 { return 0 }
     let offsets: [u64; 1026] = [0; 1026]
     let pieces: [u8; 65536] = [0; 65536]
@@ -49,11 +53,11 @@ pub fn transcribe(blob: u64, size_bytes: u64, tokens: [u8], recorded: u64, mut a
     if lex && words.len() < 2 { return 0 }
     let allocations = std.perf.heap_allocs()
     while pos < samples {
-        let size = cut(audio[pos..samples])
+        let size = cut(source[pos..samples])
         mark(mut timings, 0)
         let end = pos + size
         let count = (size+159)/160
-        if fused(audio[pos..end], win, table, edges, starts, bins, weights, mut data) == 0 { return 0 }
+        if fused(source[pos..end], win, table, edges, starts, bins, weights, mut data) == 0 { return 0 }
         mark(mut timings, 1)
         if gate && !suppress(mut data,800,count) { return 0 }
         let ok = if floor > 0.0 { normalize_floor(mut data,800,count,floor) } else { normalize(mut data,800,count) }

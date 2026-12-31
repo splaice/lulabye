@@ -132,6 +132,21 @@ fn stream_chunks(request: [u64], mut counts: [u64], mut states: [f32]) -> u64 ne
     used
 }
 
+fn read_trim_plan(recorded: u64, mut out: [u64;2]) -> bool needs { Files } {
+    let raw: [u8;16] = [0;16]
+    if Files.read(0, mut raw) != 16 { return false }
+    let start: u64 = 0
+    let end: u64 = 0
+    for i in 0..8 {
+        start = start | (raw[i].to_u64() << (i*8).to_u32())
+        end = end | (raw[8+i].to_u64() << (i*8).to_u32())
+    }
+    if start >= end || end > recorded { return false }
+    out[0] = start
+    out[1] = end
+    true
+}
+
 fn warm_acoustic(root: str, deferred: str, mut result: [u8]) -> u64 needs { Files, AudioFile, std.mem.Arena, Libm, Inference, std.sys.Env, StreamIn } {
     let tokens = read_file(model_asset(root,"tokens.txt"),131072)
     let offsets: [u64;1026] = [0;1026]
@@ -155,13 +170,22 @@ fn warm_acoustic(root: str, deferred: str, mut result: [u8]) -> u64 needs { File
     let mode: [u8;1] = [0]
     let count: u64 = 0
     if Files.read(0,mut mode) == 1 {
-        if mode[0] == 1 {
+        if mode[0] == 1 || mode[0] == 3 {
             let recorded: [u64;1] = [0]
             let samples = read_audio(deferred,mut recorded)
-            if recorded[0] >= 4000 && recorded[0] <= samples.len() {
-                let end = speech_end(samples[0..recorded[0]])
+            let bounds: [u64;2] = [0;2]
+            let valid = recorded[0] >= 4000 && recorded[0] <= samples.len()
+            if valid && mode[0] == 3 {
+                if !read_trim_plan(recorded[0], mut bounds) { valid = false }
+            } else if valid {
+                bounds[0] = 0
+                bounds[1] = recorded[0]
+            }
+            if valid {
+                let source = samples[bounds[0]..bounds[1]]
+                let end = speech_end(source)
                 if end != 0 {
-                    count = run_stage(request,true,samples[0..end],mut counts,mut states,[],[],mut result)
+                    count = run_stage(request,true,source[0..end],mut counts,mut states,[],[],mut result)
                 }
             }
         } else if mode[0] == 2 {
@@ -189,7 +213,11 @@ fn decode_acoustic(root: str, deferred: str, recorded: u64, audio: [f32], mut re
     let offsets: [u64;1026] = [0;1026]
     let pieces: [u8;65536] = [0;65536]
     if !load_tokens(tokens,mut pieces,mut offsets) || (deferred=="" && recorded < 4000) { return 0 }
-    let end = if deferred=="" { speech_end(audio[0..recorded]) } else { 0u64 }
+    let bounds: [u64;2] = [0;2]
+    if deferred=="" && !vad_trim_bounds(recorded, mut bounds) { return 0 }
+    let source = if deferred=="" { audio[bounds[0]..bounds[1]] } else { audio }
+    if deferred=="" && source.len() < 4000 { return 0 }
+    let end = if deferred=="" { speech_end(source) } else { 0u64 }
     if end==0 && deferred=="" { return 0 }
     // Every nonfinal cut consumes more than 96000 - 480 samples.
     let counts: [u64;21] = [0;21]
@@ -197,7 +225,7 @@ fn decode_acoustic(root: str, deferred: str, recorded: u64, audio: [f32], mut re
     let states = Vec.filled(capacity*51200,0.0f32)
     let profile = env("LULABYE_PROFILE") != ""
     let start_time = if profile { std.sys.Clock.now() } else { 0u64 }
-    let count = stage(model_asset(root,"stage0.blob"),deferred,true,audio[0..end],mut counts,mut states,[],[],mut result)
+    let count = stage(model_asset(root,"stage0.blob"),deferred,true,source[0..end],mut counts,mut states,[],[],mut result)
     if count==0 { return 0 }
     let mid = if profile { std.sys.Clock.now() } else { 0u64 }
     let used = stage(model_asset(root,"stage1.blob"),"",false,[],mut counts[0..count],mut states,pieces[0..offsets[1025]],offsets,mut result)

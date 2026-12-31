@@ -34,7 +34,10 @@ eight seconds or more of PCM audio, it starts alongside them to limit delays.
 The driver skips ELECTRA when the two agree or when it can prove every
 Medium alternative yields identical words and punctuation. The
 ELECTRA worker batches 8 by 48 tokens and uses Level Zero directly. All
-inference runs locally on the Intel NPU. The package leaves shortcuts alone.
+inference runs locally on the Intel NPU. A single Silero VAD pass runs first
+on the NPU: it rejects silence/noise without sustained speech and trims only
+very long leading/trailing silence while preserving 0.5 s context. The
+package leaves shortcuts alone.
 
 Set LULABYE_MODE=accurate or pass --mode accurate on the command that
 starts capture. The foreground commands hold, toggle, start and stop
@@ -52,8 +55,10 @@ are ordinary words. Recognition can still miss or mishear words.
 
 ## Rebuild and verify
 
-Use the pinned graphs in runtime/models.sha256 and the existing Blood SDK,
-context lexicon and lulabye-dust build. Run bash runtime/build.sh then
+The local package includes the pinned Silero VAD graph at `vad/model.blob`;
+public setup downloads the pinned MIT model source and compiles it locally for
+the NPU. Use the pinned graphs in runtime/models.sha256 and the existing Blood
+SDK, context lexicon and lulabye-dust build. Run bash runtime/build.sh then
 extract as above. Only the model artifacts matching this local build
 are accepted. Recompile and review hashes for a different driver.
 

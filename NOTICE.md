@@ -24,3 +24,26 @@ The following excerpts are licensed under [Creative Commons Attribution 4.0 Inte
 - [quality/punctuation.txt](quality/punctuation.txt) uses [LibriSpeech](https://www.openslr.org/12/) by Vassil Panayotov, Guoguo Chen, Daniel Povey and Sanjeev Khudanpur, based on LibriVox readings.
 - [quality/requests.txt](quality/requests.txt) uses [MINDS-14](https://huggingface.co/datasets/PolyAI/minds14) by Daniela Gerz, Pei-Hao Su, Razvan Kusztos, Avishek Mondal, Michal Lis, Eshan Singhal, Nikola Mrksic, Tsung-Hsien Wen and Ivan Vulic.
 - [quality/evidence](quality/evidence) uses [ASR Technical Sentences](https://huggingface.co/datasets/danielrosehill/ASR-Technical-Sentences) by Daniel Rosehill, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Audio is regenerated locally from the pinned public source and is excluded from the binary distribution.
+- The VAD research prototype in [quality/vad.py](quality/vad.py) evaluates [Silero VAD](https://github.com/snakers4/silero-vad) (MIT) from a pinned public model source. The model is downloaded under `.build/` for local evaluation and is not shipped in the binary distribution.
+
+Silero VAD MIT License
+
+Copyright (c) 2020-present Silero Team
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

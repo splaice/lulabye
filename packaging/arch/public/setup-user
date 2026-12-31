@@ -24,7 +24,7 @@ mkdir -p "$data/lulabye"
 work=$(mktemp -d "$data/lulabye/.setup.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 models="$work/lulabye/models"
-mkdir -p "$models/fastconformer" "$models/parakeet" "$models/medium/ctc" "$models/electra"
+mkdir -p "$models/fastconformer" "$models/parakeet" "$models/medium/ctc" "$models/electra" "$models/vad"
 cd "$work"
 # The Python-only wheel lacks the compiler used by this setup.
 echo 'Downloading the temporary Intel NPU compiler…'
@@ -40,7 +40,7 @@ python3 -EBs "$tools/context.py" dict/cmudict/data dict "$models/context"
 PYTHONPATH="$work/sdk/python" OPENBLAS_NUM_THREADS=1 \
   LD_LIBRARY_PATH="$work/sdk/runtime/lib/intel64:$work/sdk/runtime/3rdparty/tbb/lib" \
   uv run --no-project --isolated --python 3.12 \
-  --with numpy==2.5.5 --with msgpack==1.1.2 python "$tools/models.py" "$models"
+  --with numpy==2.5.5 --with msgpack==1.1.2 --with onnx==1.24.0 python "$tools/models.py" "$models"
 (cd "$models" && sha256sum -c models.sha256)
 ffmpeg -v error -i /usr/share/sounds/alsa/Front_Center.wav -ar 16000 -ac 1 sample.wav
 unset LULABYE_MODE LULABYE_CONFIG LULABYE_DECODE LULABYE_CONTEXT LULABYE_GRAPH_FD
