@@ -23,3 +23,4 @@ The following excerpts are licensed under [Creative Commons Attribution 4.0 Inte
 
 - [quality/punctuation.txt](quality/punctuation.txt) uses [LibriSpeech](https://www.openslr.org/12/) by Vassil Panayotov, Guoguo Chen, Daniel Povey and Sanjeev Khudanpur, based on LibriVox readings.
 - [quality/requests.txt](quality/requests.txt) uses [MINDS-14](https://huggingface.co/datasets/PolyAI/minds14) by Daniela Gerz, Pei-Hao Su, Razvan Kusztos, Avishek Mondal, Michal Lis, Eshan Singhal, Nikola Mrksic, Tsung-Hsien Wen and Ivan Vulic.
+- [quality/evidence](quality/evidence) uses [ASR Technical Sentences](https://huggingface.co/datasets/danielrosehill/ASR-Technical-Sentences) by Daniel Rosehill, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Audio is regenerated locally from the pinned public source and is excluded from the binary distribution.

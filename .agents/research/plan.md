@@ -26,3 +26,9 @@ Status keys: [ ] pending, [~] in progress, [x] done, [D] decision/deferred.
 ## Verification and closeout
 - [x] Touched unit suites + `just verify` local pass.
 - [x] Final closeout report with remaining release gaps and exact evidence.
+
+## M005 — same-audio evidence matrix
+- [x] Pin public technical corpus sources and prepare mixed fixture manifest.
+- [x] Run bounded 0.2.0 baseline and oracle guarded-hotword evaluation.
+- [x] Publish raw evidence, limitations and reproduction docs.
+- [D] TinyASR comparison deferred; beyond-120 s segmentation and VAD remain deferred.

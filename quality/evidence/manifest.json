@@ -1,0 +1,2168 @@
+{
+  "schema": 1,
+  "generated_by": "quality/evidence.py prepare",
+  "sources": {
+    "technical": {
+      "dataset": "danielrosehill/ASR-Technical-Sentences",
+      "url": "https://huggingface.co/datasets/danielrosehill/ASR-Technical-Sentences",
+      "revision": "05399441454f62531bed66717535def05fabe604",
+      "license": "CC-BY-4.0",
+      "attribution": "ASR Technical Sentences by Daniel Rosehill, licensed under CC BY 4.0.",
+      "selection": "first 100 deterministic id-hash rows with target terms",
+      "limitations": "single speaker, quiet-indoor recordings, technical ASR domains"
+    },
+    "clean": "existing LibriSpeech holdout fixtures",
+    "noisy": "existing LibriSpeech stationary hiss/hum stress fixtures at 10 dB SNR",
+    "conversational": "existing MINDS-14 public banking requests",
+    "silence": "deterministic digital silence",
+    "boundary": "highest-energy 0.25 s and 0.24 s windows of a public clean clip; observed accept/reject",
+    "long": "concatenated public LibriSpeech holdout clips"
+  },
+  "rows": [
+    {
+      "id": "boundary-240ms",
+      "category": "boundary",
+      "subcategory": "240ms",
+      "text": "",
+      "terms": [],
+      "expected": "observe",
+      "duration_s": 0.24,
+      "frames": 3840,
+      "sha256": "497bd5ef6bbd43bea901f0245fa39083c95c1651a4f2f439ad03695a2bfeb842",
+      "source": "highest-energy 3840-frame window at offset 100000 of clean-3005-163399-0029"
+    },
+    {
+      "id": "boundary-250ms",
+      "category": "boundary",
+      "subcategory": "250ms",
+      "text": "",
+      "terms": [],
+      "expected": "observe",
+      "duration_s": 0.25,
+      "frames": 4000,
+      "sha256": "8dbc8c19f9a05180504072b4990769a17e697046d4eee11a99905acffedb32c4",
+      "source": "highest-energy 4000-frame window at offset 100000 of clean-3005-163399-0029"
+    },
+    {
+      "id": "clean-1995-1837-0018",
+      "category": "clean",
+      "subcategory": "clean",
+      "text": "HERE LAY THE READING OF THE RIDDLE WITH INFINITE WORK AND PAIN SOME ONE HAD DUG A CANAL FROM THE LAGOON TO THE CREEK INTO WHICH THE FORMER HAD DRAINED BY A LONG AND CROOKED WAY THUS ALLOWING IT TO EMPTY DIRECTLY",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 12.825,
+      "frames": 205200,
+      "sha256": "414ad4f6541465806c9d3cd99732ba24bc3cb798e3ba89f02f475e5931847643",
+      "source": "LibriSpeech holdout/1995-1837-0018"
+    },
+    {
+      "id": "clean-1998-29454-0036",
+      "category": "clean",
+      "subcategory": "other",
+      "text": "AH SAID DICKIE AND A FULL SILENCE FELL BETWEEN THEM",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 4.22,
+      "frames": 67520,
+      "sha256": "f27786321d565c2d5ad8e8f3d9871cde77f77cb177d1c3ceb4e0293df6460ee5",
+      "source": "LibriSpeech holdout/1998-29454-0036"
+    },
+    {
+      "id": "clean-2094-142345-0001",
+      "category": "clean",
+      "subcategory": "clean",
+      "text": "BUT THE WINDOWS ARE PATCHED WITH WOODEN PANES AND THE DOOR I THINK IS LIKE THE GATE IT IS NEVER OPENED",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 8.03,
+      "frames": 128480,
+      "sha256": "d9911c5d9283ed2259c00a5bacbd9da36e4a9232bff59bf6ac5397759de5c0b7",
+      "source": "LibriSpeech holdout/2094-142345-0001"
+    },
+    {
+      "id": "clean-2094-142345-0026",
+      "category": "clean",
+      "subcategory": "clean",
+      "text": "SHE'S GOING TO PUT THE IRONING THINGS AWAY",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 2.825,
+      "frames": 45200,
+      "sha256": "ab0a8b578b422645295cfbb95a5706445bcbebff28577f64a9d91f08d32b5e2f",
+      "source": "LibriSpeech holdout/2094-142345-0026"
+    },
+    {
+      "id": "clean-3005-163399-0020",
+      "category": "clean",
+      "subcategory": "other",
+      "text": "HAS HE COME NO SAYS HER HUSBAND",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 3.565,
+      "frames": 57040,
+      "sha256": "b4df664893403b25f22f1224679bf37579714561c9bd36dca787ef60a706d13f",
+      "source": "LibriSpeech holdout/3005-163399-0020"
+    },
+    {
+      "id": "clean-3005-163399-0029",
+      "category": "clean",
+      "subcategory": "other",
+      "text": "BEING TOM SAWYER WAS EASY AND COMFORTABLE AND IT STAYED EASY AND COMFORTABLE TILL BY AND BY I HEAR A STEAMBOAT COUGHING ALONG DOWN THE RIVER",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 8.935,
+      "frames": 142960,
+      "sha256": "89a261305299d9f731a3981e1e9e7dfe8cacfdc67cdcd7054ea566e9c01dfc7b",
+      "source": "LibriSpeech holdout/3005-163399-0029"
+    },
+    {
+      "id": "clean-3538-163624-0012",
+      "category": "clean",
+      "subcategory": "other",
+      "text": "BUT SIGURD WAITED TILL HALF OF HIM HAD CRAWLED OVER THE PIT AND THEN HE THRUST THE SWORD GRAM RIGHT INTO HIS VERY HEART",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 6.655,
+      "frames": 106480,
+      "sha256": "170914d87a162587af9e71e97491aa1db133a3f5017001e1ece072f06506eea1",
+      "source": "LibriSpeech holdout/3538-163624-0012"
+    },
+    {
+      "id": "clean-3538-163624-0020",
+      "category": "clean",
+      "subcategory": "other",
+      "text": "THERE MUST SHE SLEEP TILL THOU COMEST FOR HER WAKING RISE UP AND RIDE FOR NOW SURE SHE WILL SWEAR THE VOW FEARLESS OF BREAKING",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 7.95,
+      "frames": 127200,
+      "sha256": "90947f7e1fabf0329e2f01238b272e90fee6c4809108114ccfcc05aa0eb1bf49",
+      "source": "LibriSpeech holdout/3538-163624-0020"
+    },
+    {
+      "id": "clean-4350-10919-0010",
+      "category": "clean",
+      "subcategory": "other",
+      "text": "BEG PARDON IS THE YAUSKY BRIDGE DONE YET OR SHALL I HAVE TO DRIVE AROUND",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 3.18,
+      "frames": 50880,
+      "sha256": "74a0a72d3e49c521506435321a7c036665b82e8d891cd83bf7eaf499f5cc527a",
+      "source": "LibriSpeech holdout/4350-10919-0010"
+    },
+    {
+      "id": "clean-4350-10919-0012",
+      "category": "clean",
+      "subcategory": "other",
+      "text": "OH WELL THEN I CAN DO IT IN TWENTY MINUTES",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 2.11,
+      "frames": 33760,
+      "sha256": "efc6d6555fa6cebc3c1dd73346750234834d0eb2732b4164eeae0ab34676d0ba",
+      "source": "LibriSpeech holdout/4350-10919-0012"
+    },
+    {
+      "id": "clean-4446-2271-0017",
+      "category": "clean",
+      "subcategory": "clean",
+      "text": "ONE NIGHT WHEN HE AND WINIFRED WERE SITTING TOGETHER ON THE BRIDGE HE TOLD HER THAT THINGS HAD HAPPENED WHILE HE WAS STUDYING ABROAD THAT HE WAS SORRY FOR ONE THING IN PARTICULAR AND HE ASKED HER WHETHER SHE THOUGHT SHE OUGHT TO KNOW ABOUT THEM",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 12.26,
+      "frames": 196160,
+      "sha256": "7c05cf5a1b96ff4691934567ef7b29453c0546694e122da935526f3f5da2da0a",
+      "source": "LibriSpeech holdout/4446-2271-0017"
+    },
+    {
+      "id": "clean-4852-28312-0023",
+      "category": "clean",
+      "subcategory": "other",
+      "text": "THE WAREHOUSES WERE STILL THERE",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 1.9,
+      "frames": 30400,
+      "sha256": "ab2187c7eecd789d62924c31f8fd14593efd89e2a3e0e832dfd03ffcbb62ca8f",
+      "source": "LibriSpeech holdout/4852-28312-0023"
+    },
+    {
+      "id": "clean-5142-33396-0001",
+      "category": "clean",
+      "subcategory": "clean",
+      "text": "WHAT IS YOUR COUNTRY OLAF HAVE YOU ALWAYS BEEN A THRALL THE THRALL'S EYES FLASHED",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 5.02,
+      "frames": 80320,
+      "sha256": "e8b350a3b8a8059051c6dc922281f426a995226d60584da359effbad265af854",
+      "source": "LibriSpeech holdout/5142-33396-0001"
+    },
+    {
+      "id": "clean-6432-63722-0004",
+      "category": "clean",
+      "subcategory": "other",
+      "text": "AND HAVING PUT HIMSELF IN A FAIR WAY AS HE HOPED TO SOLVE SOME OF THE PROBLEMS CONNECTED WITH THE DARCY CASE COLONEL ASHLEY WENT DOWN TO POLICE HEADQUARTERS TO LEARN MORE FACTS IN CONNECTION WITH THE MURDER OF THE EAST INDIAN",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 13.69,
+      "frames": 219040,
+      "sha256": "4fe1a77acecca3319334a94f3889df912f75cd615f47abef439e2ac4d7e85b12",
+      "source": "LibriSpeech holdout/6432-63722-0004"
+    },
+    {
+      "id": "clean-6432-63723-0004",
+      "category": "clean",
+      "subcategory": "other",
+      "text": "HOWEVER DON'T THINK I'M NOT INTERESTED IN YOUR CASE I'VE FISHED ENOUGH FOR TO DAY",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 5.415,
+      "frames": 86640,
+      "sha256": "938ba8d907428ac9b234951093e170e864af571198670d2b596e7747ba790dbf",
+      "source": "LibriSpeech holdout/6432-63723-0004"
+    },
+    {
+      "id": "clean-7105-2340-0031",
+      "category": "clean",
+      "subcategory": "other",
+      "text": "SHE ROSE AND WENT OUT HURRIEDLY AS THOUGH TO ASSURE HERSELF THAT THE DRAWING ROOM WAS NOT BEING STRIPPED OF ITS SILVERWARE AND RETURNED A MOMENT LATER BEARING A CREAM JUG IN HER HANDS",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 12.695,
+      "frames": 203120,
+      "sha256": "219b499dbaa3693f3d3ff981c4002ee38b752f45a087414e8fd17b658773daec",
+      "source": "LibriSpeech holdout/7105-2340-0031"
+    },
+    {
+      "id": "clean-8188-269288-0011",
+      "category": "clean",
+      "subcategory": "other",
+      "text": "A FEW MOMENTS LATER THERE CAME A TAP AT THE DOOR",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 3.65,
+      "frames": 58400,
+      "sha256": "b40abb95ff5a1895cc6d57727f76c1ba12b4d488f7977c0adc92b4efea83d158",
+      "source": "LibriSpeech holdout/8188-269288-0011"
+    },
+    {
+      "id": "clean-8188-269290-0050",
+      "category": "clean",
+      "subcategory": "other",
+      "text": "JUST AS SHE WAS DOING SO MISS FRERE CAME UP",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 3.45,
+      "frames": 55200,
+      "sha256": "bd99c77346994e4d9efbcb57f1b7cfc00b8c910d74972a2b05ddb30c9c712772",
+      "source": "LibriSpeech holdout/8188-269290-0050"
+    },
+    {
+      "id": "clean-8230-279154-0001",
+      "category": "clean",
+      "subcategory": "clean",
+      "text": "WHAT IS CALLED PERCEPTION DIFFERS FROM SENSATION BY THE FACT THAT THE SENSATIONAL INGREDIENTS BRING UP HABITUAL ASSOCIATES IMAGES AND EXPECTATIONS OF THEIR USUAL CORRELATES ALL OF WHICH ARE SUBJECTIVELY INDISTINGUISHABLE FROM THE SENSATION",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 17.38,
+      "frames": 278080,
+      "sha256": "5abd8c78fb7a35b9c6b3c664d1f1ef2abfc79c7e322568c5b85f2debf69c7b2a",
+      "source": "LibriSpeech holdout/8230-279154-0001"
+    },
+    {
+      "id": "clean-8455-210777-0004",
+      "category": "clean",
+      "subcategory": "clean",
+      "text": "I HAVE COME TO YOUR SHORES MISTER PRESIDENT WITH THE PURPOSE OF SEEING HOW THINGS ARE PROGRESSING IN THIS DISTANT QUARTER OF THE WORLD",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 7.84,
+      "frames": 125440,
+      "sha256": "bb83b20e331e31c70f190c97d7cf6c1a1a006e3f02abf6b8e938361ca4385b7e",
+      "source": "LibriSpeech holdout/8455-210777-0004"
+    },
+    {
+      "id": "conv-0",
+      "category": "conversational",
+      "subcategory": "banking-request",
+      "text": "I would like to set up a joint account with my partner",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 10.837,
+      "frames": 173398,
+      "sha256": "177bccdb0c9bff3d7e727f909ce35bee4a5ab1f1cec9aab782feae06d2086a81",
+      "source": "MINDS-14 request/0"
+    },
+    {
+      "id": "conv-11",
+      "category": "conversational",
+      "subcategory": "banking-request",
+      "text": "how do I go about setting up a joint account for my wife and I",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 6.997,
+      "frames": 111958,
+      "sha256": "7fd473332f5cbe9004d20f183d1940f8f854313a2a793233b34493e811479e3c",
+      "source": "MINDS-14 request/11"
+    },
+    {
+      "id": "conv-18",
+      "category": "conversational",
+      "subcategory": "banking-request",
+      "text": "hello how would I go about setting up a joint account with my partner",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 8.107,
+      "frames": 129706,
+      "sha256": "eeb8abfe6635e55bdb7458bff4fa8ab386ca69b282f25eaf03debc9bc79782f1",
+      "source": "MINDS-14 request/18"
+    },
+    {
+      "id": "conv-20",
+      "category": "conversational",
+      "subcategory": "banking-request",
+      "text": "I would like to set up a joint account can I do that in the app",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 8.277,
+      "frames": 132438,
+      "sha256": "39a61ed6d1aad0e7626e6ab6ef98d05f85ac23531dc5154a0d4eb3bf3e75bc87",
+      "source": "MINDS-14 request/20"
+    },
+    {
+      "id": "conv-23",
+      "category": "conversational",
+      "subcategory": "banking-request",
+      "text": "could you please tell me how to set up a joint account",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 5.205,
+      "frames": 83286,
+      "sha256": "fbbd4c8cb3e6c695eec80e4096f499ab5a7896d8549d7c25fc938737db5af2eb",
+      "source": "MINDS-14 request/23"
+    },
+    {
+      "id": "conv-3",
+      "category": "conversational",
+      "subcategory": "banking-request",
+      "text": "how do I start a joint account",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 3.243,
+      "frames": 51882,
+      "sha256": "778d97eb3ba1dee40fc78c17390304f3c9002473b9d998707e0d484d9467fc2b",
+      "source": "MINDS-14 request/3"
+    },
+    {
+      "id": "conv-4",
+      "category": "conversational",
+      "subcategory": "banking-request",
+      "text": "can you help me set up a joint bank account",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 3.84,
+      "frames": 61440,
+      "sha256": "bed058e6e917e8afaba7f1aa595b6a78b2d07b452e9486895c1c21ffed42b537",
+      "source": "MINDS-14 request/4"
+    },
+    {
+      "id": "conv-40",
+      "category": "conversational",
+      "subcategory": "banking-request",
+      "text": "I was wondering if I was able to set up a joint account through the app",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 8.875,
+      "frames": 141994,
+      "sha256": "3b131232fdbacf88d1e782fe99e526ebaca59695ac7685894870fede3e70cecb",
+      "source": "MINDS-14 request/40"
+    },
+    {
+      "id": "conv-50",
+      "category": "conversational",
+      "subcategory": "banking-request",
+      "text": "can you tell me what my current account balance is please",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 10.24,
+      "frames": 163840,
+      "sha256": "fb8bb6a28f7e117c38c8335f5b55f92990ada370ddc18f2d491b7da6cb43c97a",
+      "source": "MINDS-14 request/50"
+    },
+    {
+      "id": "conv-55",
+      "category": "conversational",
+      "subcategory": "banking-request",
+      "text": "what's my current balance",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 3.328,
+      "frames": 53248,
+      "sha256": "88fc9aa3e4e738556bcd18993c5ab4e0830b88357930b468317d30c3d055772c",
+      "source": "MINDS-14 request/55"
+    },
+    {
+      "id": "conv-60",
+      "category": "conversational",
+      "subcategory": "banking-request",
+      "text": "hey honey can you tell me how much money I have in my account like what's the balance",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 5.973,
+      "frames": 95574,
+      "sha256": "711ee9e85f3ceb71c5b3044231940d8535c2c22773d10ce0fefcea8633ef4216",
+      "source": "MINDS-14 request/60"
+    },
+    {
+      "id": "conv-7",
+      "category": "conversational",
+      "subcategory": "banking-request",
+      "text": "can I have an account with my sister I want to set up a joint account",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 8.533,
+      "frames": 136534,
+      "sha256": "6a920366df72c5c8070fdc2aa80ee65f4c081ec21826c744261daff42d97ea7a",
+      "source": "MINDS-14 request/7"
+    },
+    {
+      "id": "conv-75",
+      "category": "conversational",
+      "subcategory": "banking-request",
+      "text": "what's my account balance",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 4.096,
+      "frames": 65536,
+      "sha256": "2ce2c57e63f248fd93d32e342ad00f38a9100342947e1b9bbb860bc793586e14",
+      "source": "MINDS-14 request/75"
+    },
+    {
+      "id": "conv-90",
+      "category": "conversational",
+      "subcategory": "banking-request",
+      "text": "I'd like to make a payment",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 3.344,
+      "frames": 53498,
+      "sha256": "062b08837fd79ab3e67fbb6d4c7acce9ffd173a873e1456bfb5b6e7c616dd674",
+      "source": "MINDS-14 request/90"
+    },
+    {
+      "id": "conv-95",
+      "category": "conversational",
+      "subcategory": "banking-request",
+      "text": "I would like to make a payment",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 2.219,
+      "frames": 35498,
+      "sha256": "376e7edda983f30a28c17735bbd32352ee0ec53a89b5381357e8209e2f9d7afc",
+      "source": "MINDS-14 request/95"
+    },
+    {
+      "id": "long-110s",
+      "category": "long",
+      "subcategory": "110s-target",
+      "text": "BEING TOM SAWYER WAS EASY AND COMFORTABLE AND IT STAYED EASY AND COMFORTABLE TILL BY AND BY I HEAR A STEAMBOAT COUGHING ALONG DOWN THE RIVER THERE MUST SHE SLEEP TILL THOU COMEST FOR HER WAKING RISE UP AND RIDE FOR NOW SURE SHE WILL SWEAR THE VOW FEARLESS OF BREAKING BEG PARDON IS THE YAUSKY BRIDGE DONE YET OR SHALL I HAVE TO DRIVE AROUND BUT SIGURD WAITED TILL HALF OF HIM HAD CRAWLED OVER THE PIT AND THEN HE THRUST THE SWORD GRAM RIGHT INTO HIS VERY HEART JUST AS SHE WAS DOING SO MISS FRERE CAME UP HAS HE COME NO SAYS HER HUSBAND HERE LAY THE READING OF THE RIDDLE WITH INFINITE WORK AND PAIN SOME ONE HAD DUG A CANAL FROM THE LAGOON TO THE CREEK INTO WHICH THE FORMER HAD DRAINED BY A LONG AND CROOKED WAY THUS ALLOWING IT TO EMPTY DIRECTLY OH WELL THEN I CAN DO IT IN TWENTY MINUTES AND HAVING PUT HIMSELF IN A FAIR WAY AS HE HOPED TO SOLVE SOME OF THE PROBLEMS CONNECTED WITH THE DARCY CASE COLONEL ASHLEY WENT DOWN TO POLICE HEADQUARTERS TO LEARN MORE FACTS IN CONNECTION WITH THE MURDER OF THE EAST INDIAN HOWEVER DON'T THINK I'M NOT INTERESTED IN YOUR CASE I'VE FISHED ENOUGH FOR TO DAY A FEW MOMENTS LATER THERE CAME A TAP AT THE DOOR SHE'S GOING TO PUT THE IRONING THINGS AWAY AH SAID DICKIE AND A FULL SILENCE FELL BETWEEN THEM THE WAREHOUSES WERE STILL THERE BUT THE WINDOWS ARE PATCHED WITH WOODEN PANES AND THE DOOR I THINK IS LIKE THE GATE IT IS NEVER OPENED I HAVE COME TO YOUR SHORES MISTER PRESIDENT WITH THE PURPOSE OF SEEING HOW THINGS ARE PROGRESSING IN THIS DISTANT QUARTER OF THE WORLD ONE NIGHT WHEN HE AND WINIFRED WERE SITTING TOGETHER ON THE BRIDGE HE TOLD HER THAT THINGS HAD HAPPENED WHILE HE WAS STUDYING ABROAD THAT HE WAS SORRY FOR ONE THING IN PARTICULAR AND HE ASKED HER WHETHER SHE THOUGHT SHE OUGHT TO KNOW ABOUT THEM",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 111.05,
+      "frames": 1776800,
+      "sha256": "6c71b6d98003202e41eaba03fbdd9107aa18452625cde713cb254a3d587dfca9",
+      "source": "concatenated LibriSpeech holdout clips with 0.15 s gaps"
+    },
+    {
+      "id": "long-150s",
+      "category": "long",
+      "subcategory": "150s-target",
+      "text": "BEING TOM SAWYER WAS EASY AND COMFORTABLE AND IT STAYED EASY AND COMFORTABLE TILL BY AND BY I HEAR A STEAMBOAT COUGHING ALONG DOWN THE RIVER THERE MUST SHE SLEEP TILL THOU COMEST FOR HER WAKING RISE UP AND RIDE FOR NOW SURE SHE WILL SWEAR THE VOW FEARLESS OF BREAKING BEG PARDON IS THE YAUSKY BRIDGE DONE YET OR SHALL I HAVE TO DRIVE AROUND BUT SIGURD WAITED TILL HALF OF HIM HAD CRAWLED OVER THE PIT AND THEN HE THRUST THE SWORD GRAM RIGHT INTO HIS VERY HEART JUST AS SHE WAS DOING SO MISS FRERE CAME UP HAS HE COME NO SAYS HER HUSBAND HERE LAY THE READING OF THE RIDDLE WITH INFINITE WORK AND PAIN SOME ONE HAD DUG A CANAL FROM THE LAGOON TO THE CREEK INTO WHICH THE FORMER HAD DRAINED BY A LONG AND CROOKED WAY THUS ALLOWING IT TO EMPTY DIRECTLY OH WELL THEN I CAN DO IT IN TWENTY MINUTES AND HAVING PUT HIMSELF IN A FAIR WAY AS HE HOPED TO SOLVE SOME OF THE PROBLEMS CONNECTED WITH THE DARCY CASE COLONEL ASHLEY WENT DOWN TO POLICE HEADQUARTERS TO LEARN MORE FACTS IN CONNECTION WITH THE MURDER OF THE EAST INDIAN HOWEVER DON'T THINK I'M NOT INTERESTED IN YOUR CASE I'VE FISHED ENOUGH FOR TO DAY A FEW MOMENTS LATER THERE CAME A TAP AT THE DOOR SHE'S GOING TO PUT THE IRONING THINGS AWAY AH SAID DICKIE AND A FULL SILENCE FELL BETWEEN THEM THE WAREHOUSES WERE STILL THERE BUT THE WINDOWS ARE PATCHED WITH WOODEN PANES AND THE DOOR I THINK IS LIKE THE GATE IT IS NEVER OPENED I HAVE COME TO YOUR SHORES MISTER PRESIDENT WITH THE PURPOSE OF SEEING HOW THINGS ARE PROGRESSING IN THIS DISTANT QUARTER OF THE WORLD ONE NIGHT WHEN HE AND WINIFRED WERE SITTING TOGETHER ON THE BRIDGE HE TOLD HER THAT THINGS HAD HAPPENED WHILE HE WAS STUDYING ABROAD THAT HE WAS SORRY FOR ONE THING IN PARTICULAR AND HE ASKED HER WHETHER SHE THOUGHT SHE OUGHT TO KNOW ABOUT THEM WHAT IS YOUR COUNTRY OLAF HAVE YOU ALWAYS BEEN A THRALL THE THRALL'S EYES FLASHED SHE ROSE AND WENT OUT HURRIEDLY AS THOUGH TO ASSURE HERSELF THAT THE DRAWING ROOM WAS NOT BEING STRIPPED OF ITS SILVERWARE AND RETURNED A MOMENT LATER BEARING A CREAM JUG IN HER HANDS WHAT IS CALLED PERCEPTION DIFFERS FROM SENSATION BY THE FACT THAT THE SENSATIONAL INGREDIENTS BRING UP HABITUAL ASSOCIATES IMAGES AND EXPECTATIONS OF THEIR USUAL CORRELATES ALL OF WHICH ARE SUBJECTIVELY INDISTINGUISHABLE FROM THE SENSATION SHE PUSHED HIM TOWARD THE BIG CHAIR BY THE FIRE AND SAT DOWN ON A STOOL AT THE OPPOSITE SIDE OF THE HEARTH HER KNEES DRAWN UP TO HER CHIN LAUGHING LIKE A HAPPY LITTLE GIRL",
+      "terms": [],
+      "expected": "reject",
+      "duration_s": 155.72,
+      "frames": 2491520,
+      "sha256": "3b76efb99ef2676bc10c4328ed4cde64099649ab3d31811f65b3331ae92281b0",
+      "source": "concatenated LibriSpeech holdout clips with 0.15 s gaps"
+    },
+    {
+      "id": "noisy-hiss-1995-1836-0011",
+      "category": "noisy",
+      "subcategory": "hiss",
+      "text": "POSITIVELY HEROIC ADDED CRESSWELL AVOIDING HIS SISTER'S EYES",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 4.705,
+      "frames": 75280,
+      "sha256": "a1f67d63fc6d4e40c0fd2d410ac65561f8395c4ccf98db3c192d6e73162797b5",
+      "source": "LibriSpeech stress (10 dB SNR hiss)/hiss-1995-1836-0011"
+    },
+    {
+      "id": "noisy-hiss-2033-164914-0021",
+      "category": "noisy",
+      "subcategory": "hiss",
+      "text": "WE WILL DO THEE NO UPRIGHT O MY SON NOR WRONG THEE IN AUGHT BUT OUR OBJECT IS THAT THOU BEND THY GRACIOUS STEPS WITH ME TO MY MISTRESS TO RECEIVE HER ANSWER AND RETURN IN WEAL AND SAFETY AND THOU SHALT HAVE A HANDSOME PRESENT AS ONE WHO BRINGETH GOOD NEWS",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 21.25,
+      "frames": 340000,
+      "sha256": "22373c368ad929fb921556bafee8fe28eb63daa8caeb83f1c919459a97e3bd95",
+      "source": "LibriSpeech stress (10 dB SNR hiss)/hiss-2033-164914-0021"
+    },
+    {
+      "id": "noisy-hiss-237-134500-0027",
+      "category": "noisy",
+      "subcategory": "hiss",
+      "text": "MARIE'S FACE FELL UNDER HIS BROODING GAZE",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 3.27,
+      "frames": 52320,
+      "sha256": "6c4fe0b3b8f0fbcf9f9c41bfbbfc7b6fc4f86c8be2da78ef96696af10644c3e7",
+      "source": "LibriSpeech stress (10 dB SNR hiss)/hiss-237-134500-0027"
+    },
+    {
+      "id": "noisy-hiss-2961-960-0021",
+      "category": "noisy",
+      "subcategory": "hiss",
+      "text": "THERE IS A WANT OF FLOW AND OFTEN A DEFECT OF RHYTHM THE MEANING IS SOMETIMES OBSCURE AND THERE IS A GREATER USE OF APPOSITION AND MORE OF REPETITION THAN OCCURS IN PLATO'S EARLIER WRITINGS",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 15.785,
+      "frames": 252560,
+      "sha256": "a74d285c5c013e9b9442f1182c4c2f26d1a50fd5199039de5013d6c5facffeff",
+      "source": "LibriSpeech stress (10 dB SNR hiss)/hiss-2961-960-0021"
+    },
+    {
+      "id": "noisy-hiss-3005-163399-0018",
+      "category": "noisy",
+      "subcategory": "hiss",
+      "text": "I SEE I WAS IN A FIX NOW",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 2.49,
+      "frames": 39840,
+      "sha256": "5602f68c42af1c2f3cae91e16012639ca876b4bdc1bfed46bedea5258895cee1",
+      "source": "LibriSpeech stress (10 dB SNR hiss)/hiss-3005-163399-0018"
+    },
+    {
+      "id": "noisy-hiss-3528-168669-0032",
+      "category": "noisy",
+      "subcategory": "hiss",
+      "text": "A FINE SIGHT IT WOULD BE TO SEE A MAN ENTER THE DEAD ROOM MORE OFTEN",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 4.695,
+      "frames": 75120,
+      "sha256": "47a3b4836f14191736f469df98b35c5ade657623f802917c8c712e0c35317d4c",
+      "source": "LibriSpeech stress (10 dB SNR hiss)/hiss-3528-168669-0032"
+    },
+    {
+      "id": "noisy-hiss-3538-142836-0020",
+      "category": "noisy",
+      "subcategory": "hiss",
+      "text": "THE THOUSAND AND ONE ORNAMENTAL DISHES THAT ADORN THE TABLES OF THE WEALTHY SHOULD BE PURCHASED FROM THE CONFECTIONER THEY CANNOT PROFITABLY BE MADE AT HOME",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 8.19,
+      "frames": 131040,
+      "sha256": "6a487855330f43e201907a7591b4c10dad9918a9352d362bfa72c035d972565a",
+      "source": "LibriSpeech stress (10 dB SNR hiss)/hiss-3538-142836-0020"
+    },
+    {
+      "id": "noisy-hiss-3575-170457-0031",
+      "category": "noisy",
+      "subcategory": "hiss",
+      "text": "ON AUGUST TWENTY SEVENTH EIGHTEEN THIRTY SEVEN SHE WRITES",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 4.0,
+      "frames": 64000,
+      "sha256": "7271aa31d1b6538ba27cda597310e0d81ff64e3be2fc8abfff3d838c9c36678b",
+      "source": "LibriSpeech stress (10 dB SNR hiss)/hiss-3575-170457-0031"
+    },
+    {
+      "id": "noisy-hiss-3729-6852-0006",
+      "category": "noisy",
+      "subcategory": "hiss",
+      "text": "SILVIA DID NOT THINK THAT HER GOOD CONDUCT WAS A MERIT FOR SHE KNEW THAT SHE WAS VIRTUOUS ONLY BECAUSE HER SELF LOVE COMPELLED HER TO BE SO AND SHE NEVER EXHIBITED ANY PRIDE OR ASSUMED ANY SUPERIORITY TOWARDS HER THEATRICAL SISTERS ALTHOUGH SATISFIED TO SHINE BY THEIR TALENT OR THEIR BEAUTY THEY CARED LITTLE ABOUT RENDERING THEMSELVES CONSPICUOUS BY THEIR VIRTUE",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 23.74,
+      "frames": 379840,
+      "sha256": "38260d49f192a9eb4aa1c71e75d82adb0042b2fc260f78a118f14eb35f4cbeab",
+      "source": "LibriSpeech stress (10 dB SNR hiss)/hiss-3729-6852-0006"
+    },
+    {
+      "id": "noisy-hiss-533-131564-0012",
+      "category": "noisy",
+      "subcategory": "hiss",
+      "text": "BUT HANG IT THAT'S NOT MY FAULT",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 3.15,
+      "frames": 50400,
+      "sha256": "bd1ba91a31a116e918bef0b171cdd0438d991ce6793ce7fa881c56d25a212542",
+      "source": "LibriSpeech stress (10 dB SNR hiss)/hiss-533-131564-0012"
+    },
+    {
+      "id": "noisy-hum-1188-133604-0024",
+      "category": "noisy",
+      "subcategory": "hum",
+      "text": "NOTHING WILL BE MORE PRECIOUS TO YOU I THINK IN THE PRACTICAL STUDY OF ART THAN THE CONVICTION WHICH WILL FORCE ITSELF ON YOU MORE AND MORE EVERY HOUR OF THE WAY ALL THINGS ARE BOUND TOGETHER LITTLE AND GREAT IN SPIRIT AND IN MATTER",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 15.24,
+      "frames": 243840,
+      "sha256": "6c2b00f655c6c2a23e561bceea92e5b6185462d2be88233621dc3a914361df81",
+      "source": "LibriSpeech stress (10 dB SNR hum)/hum-1188-133604-0024"
+    },
+    {
+      "id": "noisy-hum-1221-135767-0023",
+      "category": "noisy",
+      "subcategory": "hum",
+      "text": "THERE WERE A FEW ROSE BUSHES HOWEVER AND A NUMBER OF APPLE TREES PROBABLY THE DESCENDANTS OF THOSE PLANTED BY THE REVEREND MISTER BLACKSTONE THE FIRST SETTLER OF THE PENINSULA THAT HALF MYTHOLOGICAL PERSONAGE WHO RIDES THROUGH OUR EARLY ANNALS SEATED ON THE BACK OF A BULL",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 16.27,
+      "frames": 260320,
+      "sha256": "3ef75a96c2e4507047412511542a79c7dccdae363842c04b3e87041e856b971b",
+      "source": "LibriSpeech stress (10 dB SNR hum)/hum-1221-135767-0023"
+    },
+    {
+      "id": "noisy-hum-1580-141084-0028",
+      "category": "noisy",
+      "subcategory": "hum",
+      "text": "THERE WAS NO MAN SIR",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 2.655,
+      "frames": 42480,
+      "sha256": "4b2260b0388592ecd16fd4f3d27643e30dd4de93e9efb1c56af95f60038ff815",
+      "source": "LibriSpeech stress (10 dB SNR hum)/hum-1580-141084-0028"
+    },
+    {
+      "id": "noisy-hum-1998-15444-0007",
+      "category": "noisy",
+      "subcategory": "hum",
+      "text": "THE BEST EMETIC IS THAT WHICH IS AT HAND",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 3.17,
+      "frames": 50720,
+      "sha256": "fcddd239350bc736a2677a1f1f605b1e507b9bd12f7277af6dcd5e6d8e848b4e",
+      "source": "LibriSpeech stress (10 dB SNR hum)/hum-1998-15444-0007"
+    },
+    {
+      "id": "noisy-hum-237-134500-0027",
+      "category": "noisy",
+      "subcategory": "hum",
+      "text": "MARIE'S FACE FELL UNDER HIS BROODING GAZE",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 3.27,
+      "frames": 52320,
+      "sha256": "9411afc75afd4fc7bc61bc50d1e9eb4c17d475f8a1ea64e9d603e402eb602363",
+      "source": "LibriSpeech stress (10 dB SNR hum)/hum-237-134500-0027"
+    },
+    {
+      "id": "noisy-hum-2609-156975-0002",
+      "category": "noisy",
+      "subcategory": "hum",
+      "text": "LET US HAVE FAITH THAT RIGHT MAKES MIGHT AND IN THAT FAITH LET US DARE TO DO OUR DUTY AS WE UNDERSTAND IT LINCOLN",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 10.745,
+      "frames": 171920,
+      "sha256": "9874aa65bef29283a32588d9d221b1f0b37a96785cdf08bab7b4de054dd57149",
+      "source": "LibriSpeech stress (10 dB SNR hum)/hum-2609-156975-0002"
+    },
+    {
+      "id": "noisy-hum-3538-142836-0020",
+      "category": "noisy",
+      "subcategory": "hum",
+      "text": "THE THOUSAND AND ONE ORNAMENTAL DISHES THAT ADORN THE TABLES OF THE WEALTHY SHOULD BE PURCHASED FROM THE CONFECTIONER THEY CANNOT PROFITABLY BE MADE AT HOME",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 8.19,
+      "frames": 131040,
+      "sha256": "4b8da9898616a020ca0d2567ea657fd594065041bec5b43434d9f982e5ca7f62",
+      "source": "LibriSpeech stress (10 dB SNR hum)/hum-3538-142836-0020"
+    },
+    {
+      "id": "noisy-hum-3575-170457-0031",
+      "category": "noisy",
+      "subcategory": "hum",
+      "text": "ON AUGUST TWENTY SEVENTH EIGHTEEN THIRTY SEVEN SHE WRITES",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 4.0,
+      "frames": 64000,
+      "sha256": "0083ae237719cab1b1462dac6f75614ee39aacf59efe6dd479c87317a8631d36",
+      "source": "LibriSpeech stress (10 dB SNR hum)/hum-3575-170457-0031"
+    },
+    {
+      "id": "noisy-hum-3997-180297-0015",
+      "category": "noisy",
+      "subcategory": "hum",
+      "text": "WE ARE NOT ALLOWED TO HAVE HEARTS UNDER PENALTY OF BEING HOOTED DOWN AND OF RUINING OUR CREDIT",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 5.825,
+      "frames": 93200,
+      "sha256": "ab4e9743705a6e4e815c4504554b0b44e7318ed58280a5623ef27d164ab51133",
+      "source": "LibriSpeech stress (10 dB SNR hum)/hum-3997-180297-0015"
+    },
+    {
+      "id": "noisy-hum-908-31957-0025",
+      "category": "noisy",
+      "subcategory": "hum",
+      "text": "I LOVE THEE WITH A LOVE I SEEMED TO LOSE WITH MY LOST SAINTS I LOVE THEE WITH THE BREATH SMILES TEARS OF ALL MY LIFE AND IF GOD CHOOSE I SHALL BUT LOVE THEE BETTER AFTER DEATH",
+      "terms": [],
+      "expected": "accept",
+      "duration_s": 20.56,
+      "frames": 328960,
+      "sha256": "aa65f585686888877dd37b00fb717e937e8fdf44665917f0bcfb2bae074eeb0c",
+      "source": "LibriSpeech stress (10 dB SNR hum)/hum-908-31957-0025"
+    },
+    {
+      "id": "silence-1s",
+      "category": "silence",
+      "subcategory": "digital-silence",
+      "text": "",
+      "terms": [],
+      "expected": "reject",
+      "duration_s": 1.0,
+      "frames": 16000,
+      "sha256": "643f8a8dc8bd9c19225afffad2becfec5426180b3749cb208abdf1a6c8354efc",
+      "source": "deterministic digital silence"
+    },
+    {
+      "id": "silence-3s",
+      "category": "silence",
+      "subcategory": "digital-silence",
+      "text": "",
+      "terms": [],
+      "expected": "reject",
+      "duration_s": 3.0,
+      "frames": 48000,
+      "sha256": "d303811b8c84619667cd0501342f84ec6cbe69f7aa3856dcf52fabda374c92b8",
+      "source": "deterministic digital silence"
+    },
+    {
+      "id": "silence-8s",
+      "category": "silence",
+      "subcategory": "digital-silence",
+      "text": "",
+      "terms": [],
+      "expected": "reject",
+      "duration_s": 8.0,
+      "frames": 128000,
+      "sha256": "190415015d40eef0cd797e1b59ffe00846b01873050b12d44b3a216de3faa2a9",
+      "source": "deterministic digital silence"
+    },
+    {
+      "id": "tech-20261119T135137Z_zuc5f5",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Alpaca was generated with a teacher model, so quality varies across examples. AISHELL is a solid starting point for Chinese speech work.",
+      "terms": [
+        "Alpaca",
+        "AISHELL"
+      ],
+      "expected": "accept",
+      "duration_s": 8.213,
+      "frames": 131403,
+      "sha256": "1be7335ff4709bd38c2586fa90f33f925e3d5296170fbedf506d47c1b1b64d5c",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261119T144031Z-v15i.parquet#20261119T135137Z_zuc5f5"
+    },
+    {
+      "id": "tech-20261120T145237Z_o3341x",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "I should explore WenetSpeech to improve the accuracy of my speech recognition models.",
+      "terms": [
+        "WenetSpeech"
+      ],
+      "expected": "accept",
+      "duration_s": 6.202,
+      "frames": 99232,
+      "sha256": "12b10dab3b4c9beec518b91e48ef5f671c699c9d152ea7594793ccde045ab8a2",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261120T150001Z-u40n.parquet#20261120T145237Z_o3341x"
+    },
+    {
+      "id": "tech-20261120T145552Z_x8t5y1",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Before touching real audio, validate the pipeline on Speech Commands.",
+      "terms": [
+        "Speech Commands"
+      ],
+      "expected": "accept",
+      "duration_s": 4.666,
+      "frames": 74656,
+      "sha256": "493172f9f097658f27395421ae5dff4a2246268772eca693550dc0efb5483c27",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261120T150001Z-u40n.parquet#20261120T145552Z_x8t5y1"
+    },
+    {
+      "id": "tech-20261122T212736Z_vpzww5",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Our voice assistant now uses voicemail detection to hang up politely.",
+      "terms": [
+        "voicemail detection"
+      ],
+      "expected": "accept",
+      "duration_s": 4.834,
+      "frames": 77344,
+      "sha256": "ce6d4086200bedb2aedc9af00764835fa0345d04c5fc3cca89c26a02dbb33fae",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261123T001735Z-ykdy.parquet#20261122T212736Z_vpzww5"
+    },
+    {
+      "id": "tech-20261122T213141Z_19wjfb",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Running evals for voice agents overnight gives us a clear picture by morning.",
+      "terms": [
+        "evals for voice agents"
+      ],
+      "expected": "accept",
+      "duration_s": 5.018,
+      "frames": 80288,
+      "sha256": "e1d9f487f9d475061b260b5ad4628e803d914c202edb6cea6939e643b6b2b83a",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261123T001735Z-ykdy.parquet#20261122T213141Z_19wjfb"
+    },
+    {
+      "id": "tech-20261123T080331Z_h4zhmf",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "I built a small tool that turns MUSHRA ratings into a clean plot.",
+      "terms": [
+        "MUSHRA"
+      ],
+      "expected": "accept",
+      "duration_s": 4.917,
+      "frames": 78667,
+      "sha256": "700eb710db3539d95e8760900c64e9d84bade8a5450f527feb36be9d25162517",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261123T091734Z-pmxi.parquet#20261123T080331Z_h4zhmf"
+    },
+    {
+      "id": "tech-20261123T080815Z_kxzovy",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "He spent the morning tuning the prompt that drives our outbound calling flow.",
+      "terms": [
+        "outbound calling"
+      ],
+      "expected": "accept",
+      "duration_s": 4.237,
+      "frames": 67787,
+      "sha256": "7f433e72d9f0120217ffe62d727533941238805c0ae1613f1390f11bcc1fa7cf",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261123T091734Z-pmxi.parquet#20261123T080815Z_kxzovy"
+    },
+    {
+      "id": "tech-20261123T082554Z_uz9s44",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Please document how our voice watermarking behaves across different sample rates.",
+      "terms": [
+        "voice watermarking"
+      ],
+      "expected": "accept",
+      "duration_s": 5.319,
+      "frames": 85109,
+      "sha256": "dfd279de1fc1048602a04b4e5d19259f238cb0e84ed11c9a1fa5703b90afd20c",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261123T091734Z-pmxi.parquet#20261123T082554Z_uz9s44"
+    },
+    {
+      "id": "tech-20261123T123911Z_a8ptw0",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "When semantic tokens drift, the whole voice sounds robotic and flat.",
+      "terms": [
+        "semantic tokens"
+      ],
+      "expected": "accept",
+      "duration_s": 4.391,
+      "frames": 70261,
+      "sha256": "ef6112f3a38cdbd48cc574ff329917f65da334bcc137667d53f4ac71967e5d9b",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261123T134627Z-65ob.parquet#20261123T123911Z_a8ptw0"
+    },
+    {
+      "id": "tech-20261123T133834Z_js2bpi",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "You should cache the audio tokens to avoid recomputing them every epoch.",
+      "terms": [
+        "audio tokens"
+      ],
+      "expected": "accept",
+      "duration_s": 4.522,
+      "frames": 72352,
+      "sha256": "35bdb42f028789a573634e232e2a4d637aa72c6e14a6d591557ca7ea5c4cdf4c",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261123T134627Z-65ob.parquet#20261123T133834Z_js2bpi"
+    },
+    {
+      "id": "tech-20261123T153025Z_i3oysp",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "The autoregressive TTS output sounded great but it was slow.",
+      "terms": [
+        "autoregressive TTS"
+      ],
+      "expected": "accept",
+      "duration_s": 4.517,
+      "frames": 72267,
+      "sha256": "9b41d9ab9da7cf8d954359894588a043152315890fe9ba795e265a97ee7d6aa8",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261123T181740Z-e2fx.parquet#20261123T153025Z_i3oysp"
+    },
+    {
+      "id": "tech-20261123T154123Z_qol4ti",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "I wrote a small script that feeds our wav files into UTMOS.",
+      "terms": [
+        "UTMOS"
+      ],
+      "expected": "accept",
+      "duration_s": 3.941,
+      "frames": 63051,
+      "sha256": "9697051e581a68a1bdb82010d2d3ca66ad626204e4025c609bbccc948c000f47",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261123T181740Z-e2fx.parquet#20261123T154123Z_qol4ti"
+    },
+    {
+      "id": "tech-20261123T202452Z_f7wk2s",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "He replaced the cloud service with a local voice assistant last month.",
+      "terms": [
+        "local voice assistant"
+      ],
+      "expected": "accept",
+      "duration_s": 4.213,
+      "frames": 67403,
+      "sha256": "8de43f5c1f29c8663492eafc4809026501b217c7aab33c8579a63c850e3e7847",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261123T204246Z-25th.parquet#20261123T202452Z_f7wk2s"
+    },
+    {
+      "id": "tech-20261123T202637Z_w9mcok",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "The support flow uses a warm transfer when the issue gets too complex.",
+      "terms": [
+        "warm transfer"
+      ],
+      "expected": "accept",
+      "duration_s": 4.199,
+      "frames": 67189,
+      "sha256": "c3b9f84464a865328c55bc22022da716c0aa6c7760bf46f8e50093a9c93b241f",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261123T204246Z-25th.parquet#20261123T202637Z_w9mcok"
+    },
+    {
+      "id": "tech-20261123T203711Z_z3apoe",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "I ran Fun-CosyVoice 3 on the GPU box and it barely warmed up.",
+      "terms": [
+        "Fun-CosyVoice 3"
+      ],
+      "expected": "accept",
+      "duration_s": 4.759,
+      "frames": 76149,
+      "sha256": "a125c57cad438f91d497531778846e1cc952d3110af86dc7a4715078b4f1c400",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261123T204246Z-25th.parquet#20261123T203711Z_z3apoe"
+    },
+    {
+      "id": "tech-20261123T212126Z_ttf0q9",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Testing Llasa with a short script gave surprisingly clean audio.",
+      "terms": [
+        "Llasa"
+      ],
+      "expected": "accept",
+      "duration_s": 4.023,
+      "frames": 64373,
+      "sha256": "257291e849c0763d89370cc97ca771075e3f311ced6ba8203be9052afde70c6c",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261123T213436Z-cix7.parquet#20261123T212126Z_ttf0q9"
+    },
+    {
+      "id": "tech-20261123T212702Z_s7r37r",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "The dialogue manager should ask for confirmation before it books anything.",
+      "terms": [
+        "dialogue manager"
+      ],
+      "expected": "accept",
+      "duration_s": 4.215,
+      "frames": 67445,
+      "sha256": "e1438b2f8161a21c31ca8e430ca095e01e4ab3338a97f8227b89565d778f63c4",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261123T213436Z-cix7.parquet#20261123T212702Z_s7r37r"
+    },
+    {
+      "id": "tech-20261123T213240Z_jk0cwk",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Her notebook walks through flow matching with a tiny toy example.",
+      "terms": [
+        "flow matching"
+      ],
+      "expected": "accept",
+      "duration_s": 4.247,
+      "frames": 67957,
+      "sha256": "7bc98a8fd367e7e23b22849d3b9814e41c9801743e71e010c99b8d189c4ef39a",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261123T213436Z-cix7.parquet#20261123T213240Z_jk0cwk"
+    },
+    {
+      "id": "tech-20261124T005122Z_n4axfw",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "His entire audiobook was narrated using a Professional Voice Clone.",
+      "terms": [
+        "Professional Voice Clone"
+      ],
+      "expected": "accept",
+      "duration_s": 5.226,
+      "frames": 83616,
+      "sha256": "51a0e8690bad4f98a7ab43d41ef66da74b3a6f46ebc664599f906e2c0e833caa",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T031733Z-6egn.parquet#20261124T005122Z_n4axfw"
+    },
+    {
+      "id": "tech-20261124T091326Z_90dhyp",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "The vocal isolation step cleaned up that noisy conference call surprisingly well.",
+      "terms": [
+        "vocal isolation"
+      ],
+      "expected": "accept",
+      "duration_s": 6.01,
+      "frames": 96160,
+      "sha256": "6c1cf4c1b27a5fff790e73d0df1a32b1e3ccb20c530aff7a93d74afde4e10108",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T121752Z-giks.parquet#20261124T091326Z_90dhyp"
+    },
+    {
+      "id": "tech-20261124T091829Z_hhiwdm",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Reviewing the API endpoints for the MegaTTS service integration.",
+      "terms": [
+        "MegaTTS"
+      ],
+      "expected": "accept",
+      "duration_s": 5.023,
+      "frames": 80373,
+      "sha256": "0a3432dfe4f1371b3a6748697041df6cadb1a89297242e99cfe218f36f6cc06c",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T121752Z-giks.parquet#20261124T091829Z_hhiwdm"
+    },
+    {
+      "id": "tech-20261124T093502Z_9925j7",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "One engineer on the team swears by Azure Neural TTS for long form narration.",
+      "terms": [
+        "Azure Neural TTS"
+      ],
+      "expected": "accept",
+      "duration_s": 5.642,
+      "frames": 90272,
+      "sha256": "c61840b7fc7aa403b3a8be91e73750adf0e73ecd2b84cc18bd488d9b3ae68433",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T121752Z-giks.parquet#20261124T093502Z_9925j7"
+    },
+    {
+      "id": "tech-20261124T101324Z_liu9a4",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "The client asked for a mean opinion score before we ship the new voice.",
+      "terms": [
+        "mean opinion score"
+      ],
+      "expected": "accept",
+      "duration_s": 4.138,
+      "frames": 66208,
+      "sha256": "327a833e65fa88de828a0ca0cf6d3dd02b8bf4d9d8755fc0adbea29a2b3ac105",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T121752Z-giks.parquet#20261124T101324Z_liu9a4"
+    },
+    {
+      "id": "tech-20261124T101727Z_kbas1v",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "We benchmarked voice consistency before shipping the new synthesis endpoint.",
+      "terms": [
+        "voice consistency"
+      ],
+      "expected": "accept",
+      "duration_s": 5.354,
+      "frames": 85664,
+      "sha256": "ad0f9e5e799dd554a837588ee08d90ff915296f2b5435115c37dc112b6aa96a8",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T121752Z-giks.parquet#20261124T101727Z_kbas1v"
+    },
+    {
+      "id": "tech-20261124T103746Z_k7bodm",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Rhasspy handles the speech-to-text and intent parsing on my home server.",
+      "terms": [
+        "Rhasspy"
+      ],
+      "expected": "accept",
+      "duration_s": 4.81,
+      "frames": 76961,
+      "sha256": "22f8cc6a69afc5f2393129807f4f7a53de35a403950fac96df6a07d2659793d7",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T121752Z-giks.parquet#20261124T103746Z_k7bodm"
+    },
+    {
+      "id": "tech-20261124T153134Z_chmtn3",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Their older nodes lack NVLink, so we can't pool the memory.",
+      "terms": [
+        "NVLink"
+      ],
+      "expected": "accept",
+      "duration_s": 3.765,
+      "frames": 60235,
+      "sha256": "856468c2abc8290057c98b4936f50701b1b3474d84df43d0faacfcd1eec0ad5e",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181808Z-w6zi.parquet#20261124T153134Z_chmtn3"
+    },
+    {
+      "id": "tech-20261124T153251Z_venbz1",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "There's clear data leakage when you scale before splitting the set.",
+      "terms": [
+        "data leakage"
+      ],
+      "expected": "accept",
+      "duration_s": 3.722,
+      "frames": 59552,
+      "sha256": "7504e56a18e1652c50c7f213e79d9ddbc19f9cea397968de3a3b81746bedbffe",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181808Z-w6zi.parquet#20261124T153251Z_venbz1"
+    },
+    {
+      "id": "tech-20261124T153655Z_pimf86",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Switch the batch script over to faster-whisper and keep the same beam size as before.",
+      "terms": [
+        "faster-whisper"
+      ],
+      "expected": "accept",
+      "duration_s": 5.002,
+      "frames": 80032,
+      "sha256": "b17a1850e4fee571e4bb35fe10c3c79b4a5cf7202ca7c1bb58f3515845ef4b98",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181808Z-w6zi.parquet#20261124T153655Z_pimf86"
+    },
+    {
+      "id": "tech-20261124T154018Z_rb0dls",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "I'm testing the capabilities of the Wyoming protocol for voice agents.",
+      "terms": [
+        "Wyoming protocol"
+      ],
+      "expected": "accept",
+      "duration_s": 4.127,
+      "frames": 66037,
+      "sha256": "4b9d031d86edc3dd579237e3b764bb04afcd2ac3fa233c309240387bedbe5bf4",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181808Z-w6zi.parquet#20261124T154018Z_rb0dls"
+    },
+    {
+      "id": "tech-20261124T154433Z_3apftq",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Our transcription model keeps missing the low voices, so let's check the Fundamental Frequency range first.",
+      "terms": [
+        "Fundamental Frequency"
+      ],
+      "expected": "accept",
+      "duration_s": 5.087,
+      "frames": 81397,
+      "sha256": "2a78998816d86b83b560172c678af2e1e8a8d82e60c8fb2654934db9ebea7a48",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181808Z-w6zi.parquet#20261124T154433Z_3apftq"
+    },
+    {
+      "id": "tech-20261124T154510Z_6isdr8",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "The narrator voice sounds flat, so let's try Octave instead.",
+      "terms": [
+        "Octave"
+      ],
+      "expected": "accept",
+      "duration_s": 3.498,
+      "frames": 55968,
+      "sha256": "dbc02cc17c220ce2c7bf3ca758aa20b83a3ce7a08dd8f9fdd3add1999f2b38ed",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181808Z-w6zi.parquet#20261124T154510Z_6isdr8"
+    },
+    {
+      "id": "tech-20261124T155449Z_2ioyh1",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Updating torchaudio might resolve the import errors I've been seeing lately.",
+      "terms": [
+        "torchaudio"
+      ],
+      "expected": "accept",
+      "duration_s": 3.925,
+      "frames": 62795,
+      "sha256": "03d53d0b759691c5ba9fc358f604adecf8e8168512320b2a78ae735037b3cce0",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181808Z-w6zi.parquet#20261124T155449Z_2ioyh1"
+    },
+    {
+      "id": "tech-20261124T155918Z_a2duhb",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Let's compare word error rates across each beam size we tried.",
+      "terms": [
+        "beam size"
+      ],
+      "expected": "accept",
+      "duration_s": 3.637,
+      "frames": 58187,
+      "sha256": "d26a283f562ff7bd305626a122c2a4f83dc268a27248c1f23285e727f82396f2",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181808Z-w6zi.parquet#20261124T155918Z_a2duhb"
+    },
+    {
+      "id": "tech-20261124T161947Z_0cjppx",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Setting up voice conversion took longer than I expected on this machine.",
+      "terms": [
+        "voice conversion"
+      ],
+      "expected": "accept",
+      "duration_s": 3.978,
+      "frames": 63648,
+      "sha256": "7b90d27fd14008e6aa12468e28d9637f4ee19ff308bd0f6d1cc401d6e94676d7",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181808Z-w6zi.parquet#20261124T161947Z_0cjppx"
+    },
+    {
+      "id": "tech-20261124T162001Z_mnaycb",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "We log backchanneling events separately so they don't pollute the turn history.",
+      "terms": [
+        "backchanneling"
+      ],
+      "expected": "accept",
+      "duration_s": 4.33,
+      "frames": 69280,
+      "sha256": "238db83f9ccffa9a5d0ba441ee65c209eae2db6af509f5b0fea7aa92bd278641",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181808Z-w6zi.parquet#20261124T162001Z_mnaycb"
+    },
+    {
+      "id": "tech-20261124T162308Z_8v1m58",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "That error usually means NCCL can't find a compatible library at runtime.",
+      "terms": [
+        "NCCL"
+      ],
+      "expected": "accept",
+      "duration_s": 4.469,
+      "frames": 71499,
+      "sha256": "84dfa0f26948cc409311e78d83dbdecd95aceeb560cde86b51e8d3f2af736baf",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181808Z-w6zi.parquet#20261124T162308Z_8v1m58"
+    },
+    {
+      "id": "tech-20261124T164045Z_z0j8hd",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Our old PBX couldn't handle SIP trunking without a gateway.",
+      "terms": [
+        "SIP trunking"
+      ],
+      "expected": "accept",
+      "duration_s": 3.637,
+      "frames": 58187,
+      "sha256": "8bda59a9c78dfb1afc06229fef3c62ce5392ca6a65ef6710299299edfe52fa07",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181808Z-w6zi.parquet#20261124T164045Z_z0j8hd"
+    },
+    {
+      "id": "tech-20261124T164504Z_zuqw3m",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "The CER on my last test set dropped by almost a full point after the retrain.",
+      "terms": [
+        "CER"
+      ],
+      "expected": "accept",
+      "duration_s": 4.97,
+      "frames": 79520,
+      "sha256": "ecad16c1a8e4722e22beed5721d80ad8fbadf4bda113383022618eb42e3184a9",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181808Z-w6zi.parquet#20261124T164504Z_zuqw3m"
+    },
+    {
+      "id": "tech-20261124T170250Z_6vp5ic",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Moshi talks while you're still talking, which feels strange but is the whole point.",
+      "terms": [
+        "Moshi"
+      ],
+      "expected": "accept",
+      "duration_s": 3.935,
+      "frames": 62965,
+      "sha256": "807a1c4fe0079a3e4c6e974bc42f3edfc09bee60a2b76d28cbfdf3dac937ffb7",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181808Z-w6zi.parquet#20261124T170250Z_6vp5ic"
+    },
+    {
+      "id": "tech-20261124T170622Z_i5eqmy",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Compare the speaker diarization output against my hand labels and report where the boundaries drift.",
+      "terms": [
+        "speaker diarization"
+      ],
+      "expected": "accept",
+      "duration_s": 5.013,
+      "frames": 80203,
+      "sha256": "3a042bee91428b57ae66f31f1908fdde311f5b9e0dce7a95ed01b83f3a42c873",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181808Z-w6zi.parquet#20261124T170622Z_i5eqmy"
+    },
+    {
+      "id": "tech-20261124T171421Z_7b8gjh",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "I'm focusing on cache-aware streaming for the latest RNN-T project.",
+      "terms": [
+        "cache-aware streaming"
+      ],
+      "expected": "accept",
+      "duration_s": 4.234,
+      "frames": 67744,
+      "sha256": "abbd677fcde9a9e98afa2e9430e171771dbb41e6a897f3cddc979f22a48eeb6c",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181808Z-w6zi.parquet#20261124T171421Z_7b8gjh"
+    },
+    {
+      "id": "tech-20261124T171910Z_azqvut",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "If voice watermarking fails on noisy input, we can't trust it in production.",
+      "terms": [
+        "voice watermarking"
+      ],
+      "expected": "accept",
+      "duration_s": 4.223,
+      "frames": 67573,
+      "sha256": "95df2fa4ee30745b5c91b544d53b65b2abda6f49b1cd6c83f98606e686c4f6fb",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181808Z-w6zi.parquet#20261124T171910Z_azqvut"
+    },
+    {
+      "id": "tech-20261124T172653Z_u39al7",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Without function calling, the assistant can only chat and can't act.",
+      "terms": [
+        "function calling"
+      ],
+      "expected": "accept",
+      "duration_s": 3.573,
+      "frames": 57163,
+      "sha256": "7dfb1318c75ff4b146d718e18658b0b2968944bcbff9fc0b48ede287e84e7d21",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181808Z-w6zi.parquet#20261124T172653Z_u39al7"
+    },
+    {
+      "id": "tech-20261124T173949Z_pyt5va",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Unlike approaches that adapt offline models through chunking or sliding windows, Voxtral Realtime is trained end-to-end for streaming, with explicit alignment between audio and text streams.",
+      "terms": [
+        "Voxtral"
+      ],
+      "expected": "accept",
+      "duration_s": 9.354,
+      "frames": 149664,
+      "sha256": "d7eed572afc29a10cbcb3578f7725dd94596d398f47cd4a0026c89e8897bd006",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181850Z-ww2j.parquet#20261124T173949Z_pyt5va"
+    },
+    {
+      "id": "tech-20261124T175909Z_df1cwj",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "My plan for tonight is a full fine-tune on the cleaned dataset.",
+      "terms": [
+        "full fine-tune"
+      ],
+      "expected": "accept",
+      "duration_s": 3.317,
+      "frames": 53067,
+      "sha256": "543dae6e95d4d7c43a6bddd8af236ea1c710c27dd257315cd2aae00e5c95f757",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181850Z-ww2j.parquet#20261124T175909Z_df1cwj"
+    },
+    {
+      "id": "tech-20261124T175956Z_9a6g1t",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "My workflow is much faster now that I integrated Resemble Enhance into the pipeline.",
+      "terms": [
+        "Resemble Enhance"
+      ],
+      "expected": "accept",
+      "duration_s": 4.021,
+      "frames": 64331,
+      "sha256": "e30d97e91d3a0fa2fc7e419a4f90770d9de05ad1b91b888af6240a2edfe96b10",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181850Z-ww2j.parquet#20261124T175956Z_9a6g1t"
+    },
+    {
+      "id": "tech-20261124T180115Z_lajtaq",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "I find punctuation restoration works best on whole paragraphs, not on a single short utterance.",
+      "terms": [
+        "punctuation restoration"
+      ],
+      "expected": "accept",
+      "duration_s": 4.97,
+      "frames": 79520,
+      "sha256": "612fba2cf9b7046a186b04f3f0ffec65f0bddf6ced20fe29b5aaa616b012720e",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181850Z-ww2j.parquet#20261124T180115Z_lajtaq"
+    },
+    {
+      "id": "tech-20261124T180310Z_06a8tw",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Let's fine-tune the Zipformer on the new dataset tomorrow.",
+      "terms": [
+        "Zipformer"
+      ],
+      "expected": "accept",
+      "duration_s": 3.146,
+      "frames": 50336,
+      "sha256": "ffa7ff6540424f39f5a6f4bd8b02e339510463dd154b2385767cd323295c4c7f",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181850Z-ww2j.parquet#20261124T180310Z_06a8tw"
+    },
+    {
+      "id": "tech-20261124T180708Z_9bqqhp",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Our new job uses dynamic Loss Scaling, so I don't set the factor by hand.",
+      "terms": [
+        "Loss Scaling"
+      ],
+      "expected": "accept",
+      "duration_s": 3.85,
+      "frames": 61600,
+      "sha256": "8cee5a368f8550ac2c345adb472375fb261904aa45ca6ccd37ea0c1ff699dfd3",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T181850Z-ww2j.parquet#20261124T180708Z_9bqqhp"
+    },
+    {
+      "id": "tech-20261124T183910Z_aza1iz",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Tune the silence timeout so the agent doesn't cut people off mid-sentence.",
+      "terms": [
+        "silence timeout"
+      ],
+      "expected": "accept",
+      "duration_s": 3.989,
+      "frames": 63819,
+      "sha256": "4a46fcc1ffb2b2a4ca154694bb0beb66b8030bc7af41a9207e27ceb65cebefb4",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T211744Z-exj1.parquet#20261124T183910Z_aza1iz"
+    },
+    {
+      "id": "tech-20261124T184651Z_bjyw75",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "The InfiniBand fabric keeps dropping one link, and I can't find the fault.",
+      "terms": [
+        "InfiniBand"
+      ],
+      "expected": "accept",
+      "duration_s": 4.17,
+      "frames": 66720,
+      "sha256": "36d8aa21bea17d7be1ea84b3a36f493ed0e66651fb09d6b7ffff8bb4d6fb4aa7",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T211744Z-exj1.parquet#20261124T184651Z_bjyw75"
+    },
+    {
+      "id": "tech-20261124T185746Z_0i45ja",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Remember that forced alignment needs an accurate transcript, so fix the typos before running it.",
+      "terms": [
+        "forced alignment"
+      ],
+      "expected": "accept",
+      "duration_s": 5.13,
+      "frames": 82080,
+      "sha256": "523236b4696eedac86ed534f84bc6cb5adc4f959efe92f097263d3ca82f0ba9a",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T211744Z-exj1.parquet#20261124T185746Z_0i45ja"
+    },
+    {
+      "id": "tech-20261124T185921Z_ya35bm",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Before scaling up, let's validate our pipeline on a small slice of Alpaca.",
+      "terms": [
+        "Alpaca"
+      ],
+      "expected": "accept",
+      "duration_s": 4.149,
+      "frames": 66379,
+      "sha256": "ce32d829d68c5c158f38fb58eb50059942c3e78fb009f35e1a95d5ecf4072161",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T211744Z-exj1.parquet#20261124T185921Z_ya35bm"
+    },
+    {
+      "id": "tech-20261124T224606Z_1zas8e",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "I swapped the default weight init for He Initialisation in the new ReLU network.",
+      "terms": [
+        "He Initialisation"
+      ],
+      "expected": "accept",
+      "duration_s": 5.45,
+      "frames": 87200,
+      "sha256": "f8551d532deba838aab839c7cf8e60fb87f8df93eb884200d9999124c86fa5d3",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T231116Z-qmbj.parquet#20261124T224606Z_1zas8e"
+    },
+    {
+      "id": "tech-20261124T225126Z_uwe69i",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "I logged every failed turn-taking event to find the pattern.",
+      "terms": [
+        "turn-taking"
+      ],
+      "expected": "accept",
+      "duration_s": 4.202,
+      "frames": 67232,
+      "sha256": "89bf7ec6037cc6714de65aa889749ee510a2e802d56a2e1547985702fb143851",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261124T231116Z-qmbj.parquet#20261124T225126Z_uwe69i"
+    },
+    {
+      "id": "tech-20261124T234037Z_mcb6pt",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "The E2 TTS model produces remarkably smooth synthesized audio.",
+      "terms": [
+        "E2 TTS"
+      ],
+      "expected": "accept",
+      "duration_s": 4.954,
+      "frames": 79264,
+      "sha256": "71844cf8f8441db881e42b40d2604ab04aed2026fa65444b398506c58f7ccdd3",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261125T001733Z-r0zt.parquet#20261124T234037Z_mcb6pt"
+    },
+    {
+      "id": "tech-20261124T235254Z_rum4h9",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "For long spec documents, Speechify saves my eyes after a full day at the terminal.",
+      "terms": [
+        "Speechify"
+      ],
+      "expected": "accept",
+      "duration_s": 5.242,
+      "frames": 83872,
+      "sha256": "98680cbca54711bc7f0f320911130278183e374c4cc5dd4de48f570796241e19",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261125T001733Z-r0zt.parquet#20261124T235254Z_rum4h9"
+    },
+    {
+      "id": "tech-20261125T002225Z_yu80mu",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "The discriminator loss dropped fast and then flatlined overnight.",
+      "terms": [
+        "discriminator"
+      ],
+      "expected": "accept",
+      "duration_s": 4.618,
+      "frames": 73888,
+      "sha256": "222b9770f01ec770a0b8b22ffb360da6b1a3f638044f8bb2cfd5ad9d7445a805",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261125T031734Z-siqf.parquet#20261125T002225Z_yu80mu"
+    },
+    {
+      "id": "tech-20261125T004414Z_7ix9qw",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "She asked the on-device assistant to set a timer while the wifi was down.",
+      "terms": [
+        "on-device assistant"
+      ],
+      "expected": "accept",
+      "duration_s": 4.666,
+      "frames": 74656,
+      "sha256": "06018ef05962a2912e72102a69e4bcf92e27a28c3726f25fde5b4d78acc1efde",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261125T031734Z-siqf.parquet#20261125T004414Z_7ix9qw"
+    },
+    {
+      "id": "tech-20261125T004538Z_4f0mih",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "We should test Google Assistant on the Raspberry Pi today.",
+      "terms": [
+        "Google Assistant"
+      ],
+      "expected": "accept",
+      "duration_s": 3.674,
+      "frames": 58784,
+      "sha256": "0edad306ee6bf4bbf6317f2791e6281dde996b1e04c566112d7facb5948f948f",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261125T031734Z-siqf.parquet#20261125T004538Z_4f0mih"
+    },
+    {
+      "id": "tech-20261125T012854Z_84i960",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "VoiceCraft handles zero-shot speech editing better than anything I tried before.",
+      "terms": [
+        "VoiceCraft"
+      ],
+      "expected": "accept",
+      "duration_s": 6.09,
+      "frames": 97440,
+      "sha256": "dcf591e640eaa279c2e3abab11b9d7353c050984ef67d95ee280c4fceb2f74c0",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261125T031734Z-siqf.parquet#20261125T012854Z_84i960"
+    },
+    {
+      "id": "tech-20261125T091506Z_5c7wqm",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "I keep the voice biometrics logs on a separate encrypted volume.",
+      "terms": [
+        "voice biometrics"
+      ],
+      "expected": "accept",
+      "duration_s": 4.378,
+      "frames": 70048,
+      "sha256": "9e1e819d34f1b5e7f239df1e4d1da291b85112db38aee575984a7b22cdbfe468",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261125T091718Z-eq39.parquet#20261125T091506Z_5c7wqm"
+    },
+    {
+      "id": "tech-20261125T092423Z_1axvhr",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "The mel loss dropped sharply after I lowered the learning rate.",
+      "terms": [
+        "mel loss"
+      ],
+      "expected": "accept",
+      "duration_s": 3.914,
+      "frames": 62624,
+      "sha256": "0359a2cd47d61ba8500950f134ab23a944318b8c98f61318406846306321c4f8",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261125T121738Z-57xv.parquet#20261125T092423Z_1axvhr"
+    },
+    {
+      "id": "tech-20261125T093103Z_lrab98",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Setting up Glow-TTS took a while because the alignment search needed a patch.",
+      "terms": [
+        "Glow-TTS"
+      ],
+      "expected": "accept",
+      "duration_s": 4.906,
+      "frames": 78496,
+      "sha256": "09e4b870a8b5cf6cb97313445f2b95ab48527da37900c868fc357f2ebfb7bcfb",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261125T121738Z-57xv.parquet#20261125T093103Z_lrab98"
+    },
+    {
+      "id": "tech-20261125T093649Z_ddirbh",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "She compared two models on real inbound calls from last week.",
+      "terms": [
+        "inbound calls"
+      ],
+      "expected": "accept",
+      "duration_s": 6.378,
+      "frames": 102048,
+      "sha256": "7e010b5917147b6e9791d72564ccd75e871538bd0c7c911b52047828e8bfc95d",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261125T121738Z-57xv.parquet#20261125T093649Z_ddirbh"
+    },
+    {
+      "id": "tech-20261125T124724Z_68a2up",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "I logged every failed intent recognition case from yesterday's support calls.",
+      "terms": [
+        "intent recognition"
+      ],
+      "expected": "accept",
+      "duration_s": 4.479,
+      "frames": 71669,
+      "sha256": "0fa61a560a906c94c79ebbac5e617b5742191a6eeee6004e6cd61e0dd1becc9b",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261125T151729Z-x8d2.parquet#20261125T124724Z_68a2up"
+    },
+    {
+      "id": "tech-20261125T141526Z_wu43md",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "I uploaded the voice dataset to the training server last night.",
+      "terms": [
+        "voice dataset"
+      ],
+      "expected": "accept",
+      "duration_s": 3.511,
+      "frames": 56181,
+      "sha256": "6bc044d1fcc2df6c8bbd47b57474a3b82fa9c955dae8204922818cb35dbbc3a1",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261125T151729Z-x8d2.parquet#20261125T141526Z_wu43md"
+    },
+    {
+      "id": "tech-20261125T142600Z_cbplg0",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Testing full-duplex on a laptop mic showed a lot of echo at first.",
+      "terms": [
+        "full-duplex"
+      ],
+      "expected": "accept",
+      "duration_s": 4.759,
+      "frames": 76149,
+      "sha256": "297d2558b3b5ee7e6e5face4e1b3c47c805e654bddc8f10e3b52167449521ab6",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261125T151729Z-x8d2.parquet#20261125T142600Z_cbplg0"
+    },
+    {
+      "id": "tech-20261125T143258Z_bfhy9j",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "That podcast intro was generated entirely with MetaVoice.",
+      "terms": [
+        "MetaVoice"
+      ],
+      "expected": "accept",
+      "duration_s": 4.159,
+      "frames": 66549,
+      "sha256": "bd1c66fcf77dc0527e726f433b70f63a2de1b171c3de19b5bacf0a7d3e3538ff",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261125T151729Z-x8d2.parquet#20261125T143258Z_bfhy9j"
+    },
+    {
+      "id": "tech-20261125T161348Z_15uh75",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Explaining the limitations of current NLU capabilities is part of my review.",
+      "terms": [
+        "NLU"
+      ],
+      "expected": "accept",
+      "duration_s": 5.834,
+      "frames": 93344,
+      "sha256": "5ca4aa61868fef94f44163f0d2f15896b1e1168b3f1502347a8ce94c7be7ad9b",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261125T162648Z-nq5v.parquet#20261125T161348Z_15uh75"
+    },
+    {
+      "id": "tech-20261125T161840Z_grb25e",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "We should flag any mispronunciation before the release ships.",
+      "terms": [
+        "mispronunciation"
+      ],
+      "expected": "accept",
+      "duration_s": 5.13,
+      "frames": 82080,
+      "sha256": "c857850748208b0d7ef03d71f6768ed787b4686bf0acf8d568838568b1e80193",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261125T162648Z-nq5v.parquet#20261125T161840Z_grb25e"
+    },
+    {
+      "id": "tech-20261125T162436Z_9vj36e",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "The codec defaults to mu-law, so no extra transcoding step is needed.",
+      "terms": [
+        "mu-law"
+      ],
+      "expected": "accept",
+      "duration_s": 5.306,
+      "frames": 84896,
+      "sha256": "e24185375e85f7a3955439bbd871a9c2c5af66af009451829d1c308b3b551e9b",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261125T162648Z-nq5v.parquet#20261125T162436Z_9vj36e"
+    },
+    {
+      "id": "tech-20261125T201832Z_9cwkd5",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "The new model improves slot filling on noisy phone audio by a wide margin.",
+      "terms": [
+        "slot filling"
+      ],
+      "expected": "accept",
+      "duration_s": 5.69,
+      "frames": 91040,
+      "sha256": "ebb6f6a60b5b5cad66946d55f34b42e1612686a251d3a430ff3c4ed49a59042c",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261125T211753Z-ynva.parquet#20261125T201832Z_9cwkd5"
+    },
+    {
+      "id": "tech-20261126T212333Z_j4kcka",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "The old intercom was half-duplex, so you had to say over when you finished.",
+      "terms": [
+        "half-duplex"
+      ],
+      "expected": "accept",
+      "duration_s": 4.863,
+      "frames": 77813,
+      "sha256": "c61102ad719156251fa153efb58dc721435bc24fd9218a661900d3a2e06dd9e6",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T001750Z-f8hq.parquet#20261126T212333Z_j4kcka"
+    },
+    {
+      "id": "tech-20261126T212607Z_ugjlxt",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "I pulled the Hi-Fi TTS dataset down last night to start fine-tuning a small speech model.",
+      "terms": [
+        "Hi-Fi TTS"
+      ],
+      "expected": "accept",
+      "duration_s": 5.237,
+      "frames": 83787,
+      "sha256": "5dbd9d476eecbe52d4a90b25d66f64f4f0d5d5996e56c43aabcf35a7819f3502",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T001750Z-f8hq.parquet#20261126T212607Z_ugjlxt"
+    },
+    {
+      "id": "tech-20261126T212731Z_hltleo",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "A single RVQ stage was not enough to capture the fine detail in the waveform.",
+      "terms": [
+        "RVQ"
+      ],
+      "expected": "accept",
+      "duration_s": 5.461,
+      "frames": 87371,
+      "sha256": "dc26ab5b6505d6f24ba340f70fb8507df25def233937fc28419ce2677a621f0a",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T001750Z-f8hq.parquet#20261126T212731Z_hltleo"
+    },
+    {
+      "id": "tech-20261126T213713Z_zd5vbl",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "We should benchmark a few open models before we wire up semantic turn detection.",
+      "terms": [
+        "semantic turn detection"
+      ],
+      "expected": "accept",
+      "duration_s": 4.997,
+      "frames": 79947,
+      "sha256": "02586e0482c081dec827ead19cf6fc5c21ded230641efaffd2c6e80289584e0c",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T001750Z-f8hq.parquet#20261126T213713Z_zd5vbl"
+    },
+    {
+      "id": "tech-20261126T213754Z_vamvae",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "I keep a spare set of clean recordings at 22.05 kHz for quick experiments.",
+      "terms": [
+        "22.05 kHz"
+      ],
+      "expected": "accept",
+      "duration_s": 5.669,
+      "frames": 90699,
+      "sha256": "fcf090f3967bb9fd1061cc1677101f6e0919ea4ef549ec5cacdd3884dbf7631b",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T001750Z-f8hq.parquet#20261126T213754Z_vamvae"
+    },
+    {
+      "id": "tech-20261126T223745Z_u668yj",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "I want long-form synthesis that keeps the same speaker identity throughout.",
+      "terms": [
+        "long-form synthesis"
+      ],
+      "expected": "accept",
+      "duration_s": 5.242,
+      "frames": 83872,
+      "sha256": "48ea22e99e4faa10145448acd5d618c72661af97159fbe99fee254d028d2cd1c",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T001750Z-f8hq.parquet#20261126T223745Z_u668yj"
+    },
+    {
+      "id": "tech-20261126T224158Z_81mm1o",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Please listen to the edges again, because silence trimming might be cutting too hard.",
+      "terms": [
+        "silence trimming"
+      ],
+      "expected": "accept",
+      "duration_s": 5.274,
+      "frames": 84384,
+      "sha256": "6e20a9fd81396b993c19414a35662f6fe11d529fa2258e3f84439481e048e760",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T001750Z-f8hq.parquet#20261126T224158Z_81mm1o"
+    },
+    {
+      "id": "tech-20261126T224322Z_baoddm",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Fine tuning expressive TTS on our own audio improved the results a lot.",
+      "terms": [
+        "expressive TTS"
+      ],
+      "expected": "accept",
+      "duration_s": 5.178,
+      "frames": 82848,
+      "sha256": "eddde739484e885dda63c8ac0f2eb7f3fbb41a943bea76ccf721f9ab40704fdf",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T001750Z-f8hq.parquet#20261126T224322Z_baoddm"
+    },
+    {
+      "id": "tech-20261126T225437Z_eeytpl",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "The default speaking rate felt rushed on my podcast drafts.",
+      "terms": [
+        "speaking rate"
+      ],
+      "expected": "accept",
+      "duration_s": 4.666,
+      "frames": 74656,
+      "sha256": "3bd041ff41baf6446d0fd89d86288d5878dd9a8f977c9f1be87c268b487358fc",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T001750Z-f8hq.parquet#20261126T225437Z_eeytpl"
+    },
+    {
+      "id": "tech-20261127T081117Z_akph1x",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Documentation for Grad-TTS covers training, inference and sampling.",
+      "terms": [
+        "Grad-TTS"
+      ],
+      "expected": "accept",
+      "duration_s": 4.858,
+      "frames": 77728,
+      "sha256": "dd04df00b8f7c98493238d14446a9d0a0b42b7aecd263af9d8880411de619940",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T091746Z-z57o.parquet#20261127T081117Z_akph1x"
+    },
+    {
+      "id": "tech-20261127T081342Z_zv24vo",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "I finally finished recording my voice bank after three weekends of reading scripts.",
+      "terms": [
+        "voice bank"
+      ],
+      "expected": "accept",
+      "duration_s": 4.554,
+      "frames": 72864,
+      "sha256": "81567f58cb0699f5f4559a383767d89c1435137004fd9bad3a2611d1587bd6eb",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T091746Z-z57o.parquet#20261127T081342Z_zv24vo"
+    },
+    {
+      "id": "tech-20261127T081503Z_zdcl4m",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Let us document how we prepared the raw text from Earnings-22.",
+      "terms": [
+        "Earnings-22"
+      ],
+      "expected": "accept",
+      "duration_s": 4.202,
+      "frames": 67232,
+      "sha256": "6551cfa2dde46c8aedaa943074147964ebdec16adf78cd374bff0eb88a0fd008",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T091746Z-z57o.parquet#20261127T081503Z_zdcl4m"
+    },
+    {
+      "id": "tech-20261127T090503Z_eqs1sz",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "I swapped the old encoder for a Conformer in the training script, and the word error rate on my own recordings dropped noticeably, so take a look.",
+      "terms": [
+        "Conformer"
+      ],
+      "expected": "accept",
+      "duration_s": 7.162,
+      "frames": 114592,
+      "sha256": "167d15c1c12486213624b53e3cbf1ce3c59c10a608bb5bd2b5fdf0cd29bdb6f4",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T091746Z-z57o.parquet#20261127T090503Z_eqs1sz"
+    },
+    {
+      "id": "tech-20261127T090950Z_hxz3r3",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Please check if the current training strategy leads to catastrophic forgetting in production.",
+      "terms": [
+        "catastrophic forgetting"
+      ],
+      "expected": "accept",
+      "duration_s": 4.426,
+      "frames": 70816,
+      "sha256": "30cc443246450f28e980c482b619fce45637abcda956f208b8c253a9b28b7f52",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T113729Z-v2xm.parquet#20261127T090950Z_hxz3r3"
+    },
+    {
+      "id": "tech-20261127T092748Z_98wzyd",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "If the bot can't resolve the issue, it performs a warm call transfer.",
+      "terms": [
+        "call transfer"
+      ],
+      "expected": "accept",
+      "duration_s": 3.562,
+      "frames": 56992,
+      "sha256": "493d694c9ad116ea064fb7f926feb53041552b2bbcc5e86217a56fc71b159d4f",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T113729Z-v2xm.parquet#20261127T092748Z_98wzyd"
+    },
+    {
+      "id": "tech-20261127T093035Z_v38p03",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "I ran the recordings through Librosa and the tempo detection looks solid, so I'll send you the full results tomorrow morning.",
+      "terms": [
+        "librosa"
+      ],
+      "expected": "accept",
+      "duration_s": 5.946,
+      "frames": 95136,
+      "sha256": "0b1917f8e53f6f6c7686d23cba864f6bc5946ab31b7cc19448dd1a3d784d7f8b",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T113729Z-v2xm.parquet#20261127T093035Z_v38p03"
+    },
+    {
+      "id": "tech-20261127T093431Z_skvbme",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "I'll restart the node because the RNN transducer job stalled during the validation phase.",
+      "terms": [
+        "RNN transducer"
+      ],
+      "expected": "accept",
+      "duration_s": 4.666,
+      "frames": 74656,
+      "sha256": "86f880f6e8bf88047a55506366498c9d894451c124f5d4e10fc6d4632fdaa832",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T113729Z-v2xm.parquet#20261127T093431Z_skvbme"
+    },
+    {
+      "id": "tech-20261127T093504Z_bemsak",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "We're exploring how self-supervised learning handles background noise in our audio files.",
+      "terms": [
+        "self-supervised learning"
+      ],
+      "expected": "accept",
+      "duration_s": 4.394,
+      "frames": 70304,
+      "sha256": "5505093a54e39a1ae2ac6241d0476cfb335c60eefaf2202d9a5260b51892ff57",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T113729Z-v2xm.parquet#20261127T093504Z_bemsak"
+    },
+    {
+      "id": "tech-20261127T093616Z_c78nlv",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Without voice rights, we can't use that narrator for the TTS project.",
+      "terms": [
+        "voice rights"
+      ],
+      "expected": "accept",
+      "duration_s": 4.01,
+      "frames": 64160,
+      "sha256": "2c4bad7b917bab76b7899facf018a4bd3b3ce13d32fe7da621ed0540810541f3",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T113729Z-v2xm.parquet#20261127T093616Z_c78nlv"
+    },
+    {
+      "id": "tech-20261127T093651Z_enuxc0",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "We stopped early because the training steps weren't helping anymore.",
+      "terms": [
+        "training steps"
+      ],
+      "expected": "accept",
+      "duration_s": 3.002,
+      "frames": 48032,
+      "sha256": "73109e53834904bfc64d3d8c5b9b0f123c49f0d9795f15292f46936485606039",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T113729Z-v2xm.parquet#20261127T093651Z_enuxc0"
+    },
+    {
+      "id": "tech-20261127T094046Z_wlyhoe",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "The latency on this thing is way too high, so let's try semantic turn detection instead.",
+      "terms": [
+        "semantic turn detection"
+      ],
+      "expected": "accept",
+      "duration_s": 4.378,
+      "frames": 70048,
+      "sha256": "1d5be5b5481491728bc39eeb49df6cbde170e2af72ea06d9c395e34a7000cb91",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T113729Z-v2xm.parquet#20261127T094046Z_wlyhoe"
+    },
+    {
+      "id": "tech-20261127T100842Z_51dlbt",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "He explained how CTC avoids the need for frame-level alignment labels.",
+      "terms": [
+        "CTC"
+      ],
+      "expected": "accept",
+      "duration_s": 3.978,
+      "frames": 63648,
+      "sha256": "63f595196706a1f1390672de4e359ebcd08bd3929997235ffdd814142296bd85",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T113729Z-v2xm.parquet#20261127T100842Z_51dlbt"
+    },
+    {
+      "id": "tech-20261127T101103Z_9ri31n",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "I'll demo the voicemail detection feature during tomorrow's standup.",
+      "terms": [
+        "voicemail detection"
+      ],
+      "expected": "accept",
+      "duration_s": 3.914,
+      "frames": 62624,
+      "sha256": "28d77022402227d5c0ff93e9fb8beaf9e700fd8aeedc85e1b119a271fbc459ab",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T113729Z-v2xm.parquet#20261127T101103Z_9ri31n"
+    },
+    {
+      "id": "tech-20261127T101145Z_j0zpft",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "I'm starting to integrate Pipecat into my latest voice assistant project tonight.",
+      "terms": [
+        "Pipecat"
+      ],
+      "expected": "accept",
+      "duration_s": 3.882,
+      "frames": 62112,
+      "sha256": "a92df3726f567970d087f71c79db8446fda99db827b070880d8ef738db171232",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T113729Z-v2xm.parquet#20261127T101145Z_j0zpft"
+    },
+    {
+      "id": "tech-20261127T101320Z_8kmcie",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Can you check how the NeMo toolkit behaves with longer audio files.",
+      "terms": [
+        "NeMo toolkit"
+      ],
+      "expected": "accept",
+      "duration_s": 3.658,
+      "frames": 58528,
+      "sha256": "078daa81a158387467453f22e68e6c3a98ab31cd25db4323606d3649644fd5a7",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T113729Z-v2xm.parquet#20261127T101320Z_8kmcie"
+    },
+    {
+      "id": "tech-20261127T101536Z_8mxcfa",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "If the service can return word-level timestamps, we can build the search feature quickly.",
+      "terms": [
+        "word-level timestamps"
+      ],
+      "expected": "accept",
+      "duration_s": 4.634,
+      "frames": 74144,
+      "sha256": "22de7698674bc15fdb9b5201e819dbc488b4676ba4a7adf55e2dcce7690249b1",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261127T113729Z-v2xm.parquet#20261127T101536Z_8mxcfa"
+    },
+    {
+      "id": "tech-20261128T013636Z_ifne7b",
+      "category": "technical",
+      "subcategory": "technical-asr",
+      "text": "Please verify the anti-aliasing stage keeps energy under Nyquist.",
+      "terms": [
+        "Nyquist"
+      ],
+      "expected": "accept",
+      "duration_s": 4.797,
+      "frames": 76747,
+      "sha256": "ef4015fdf0712d1e9b0b2897f1edfc2ee24b22bcec3b3f158f2c00cf608cc3d7",
+      "source": "danielrosehill/ASR-Technical-Sentences@05399441454f62531bed66717535def05fabe604/train-20261128T024058Z-nvjc.parquet#20261128T013636Z_ifne7b"
+    }
+  ]
+}

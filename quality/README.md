@@ -152,3 +152,75 @@ a third vote. Two preloaded workers with serialized graph imports and an
 eight-second threshold kept CPU use low while limiting tail latency.
 The threshold only controls when Medium starts. The voting rule stays the
 same for every duration.
+
+## Same-audio evidence matrix (0.2.0)
+
+The dependency-free harness in [evidence.py](evidence.py) prepares and runs
+the same public WAVs through the installed runtime with `--raw`. The committed
+[manifest](evidence/manifest.json) and [raw 0.2.0 results](evidence/results-0.2.0.json)
+are reproducible from pinned public sources; audio is regenerated under
+`.build/quality/evidence/` and is not committed or shipped in the package.
+
+```sh
+just evidence-fixtures
+just evidence-run
+```
+
+The matrix contains 162 rows: 100 technical sentences with explicit target
+terms, 20 clean held-out LibriSpeech clips, 20 stationary-noise clips at 10 dB
+SNR, 15 MINDS-14 banking requests, three digital-silence clips, two 0.24/0.25 s
+speech-fragment boundary clips, and 110 s / 150 s concatenated long-form clips.
+The technical set is the first 100 deterministic rows from
+[ASR Technical Sentences](https://huggingface.co/datasets/danielrosehill/ASR-Technical-Sentences)
+at pinned revision `05399441454f62531bed66717535def05fabe604`
+([sources](technical_sources.json), CC-BY-4.0). It is **one speaker, quiet
+indoor, read technical sentences** and is not representative of all accents or
+agent-directed speech.
+
+### Results against 0.2.0
+
+Cold file-CLI wall time in ms; WER is casefolded and punctuation-stripped.
+Peak PSS is sampled process-tree memory for the short runs; the long row is one
+accepted 110 s clip. These are file timings, not capture release-to-output or
+desktop typing.
+
+| Fixture | Accurate WER | Fast WER | Accurate median / P95 ms | Peak PSS MB |
+| --- | ---: | ---: | ---: | ---: |
+| Clean held-out, 20 clips / 424 words | 2.36% | 3.77% | 214.6 / 323.1 | 142.8 |
+| Noisy hiss/hum, 20 clips / 458 words | 4.15% | 5.24% | 239.2 / 333.8 | 143.5 |
+| Conversational MINDS-14, 15 clips / 168 words | 8.93% | 9.52% | 204.5 / 248.2 | 140.1 |
+| Technical, 100 clips / 1,280 words | 11.64% | 15.08% | 238.1 / 303.9 | 140.1 |
+| Long concatenated, 110 s / 341 words | 2.93% | — | 1,058.4 | 174.6 |
+
+Technical target-term accuracy was **61/101 terms (60.4%)** in Accurate and
+58/101 (57.4%) in Fast. The existing guarded explicit-context path was also
+run on the same technical clips with each clip's reference `target_terms` as
+an oracle `[context] terms` list: it kept **61/101 terms**, changed one clip
+(`speaker` → `speeder`), and moved WER from 11.64% to 11.72% (149 → 150 errors).
+This is an oracle upper-bound mechanism check, not an automatic extraction
+result, and it does **not** reach the G005 ≥25% relative terminology-error
+target. The plan's TinyASR comparison was deliberately not run in M005.
+
+### Boundary and failure cases
+
+- **Silence:** 1 s, 3 s and 8 s digital silence were all rejected (0 accepted,
+  exit 1); no false accepts were observed.
+- **Boundary:** a highest-energy 0.25 s public speech fragment was accepted;
+  0.24 s was rejected. Boundary clips are speech fragments and recorded as
+  observed behavior rather than a WER target.
+- **Long-form:** the 110 s clip was accepted at 2.93% WER; the 150 s clip was
+  rejected, matching the documented 120 s input limit. Long holds beyond
+  120 s remain unimplemented.
+- **Context guard:** the one oracle-context change in the published 0.2.0
+  record was an unrelated word substitution, not a target-term rescue. The
+  cause was the guard using Medium's raw argmax as its baseline instead of the
+  normal selected candidate; it is fixed in the working tree and covered by
+  Python/Blood regression tests. A rebuilt-driver rerun left all 100 technical
+  clips unchanged (0 changed clips, WER 11.64%, 61/101 terms). Rebuild and
+  re-release the package before refreshing the public evidence JSON.
+
+The raw results include per-clip hypotheses, source references, input SHA-256
+digests, runtime version/commit, binary and model-manifest SHA-256 digests,
+CPU model, methodology and limitations. Because the technical corpus is
+single-speaker and the hotword list is oracle-derived, these numbers are a
+regression and feasibility screen, not an independent population estimate.

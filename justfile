@@ -101,6 +101,12 @@ dust:
 version:
     @packaging/version.sh --pkgversion
 
+evidence-fixtures:
+    uv run --python 3.12 --with pyarrow==27.0.0 python quality/evidence.py prepare
+
+evidence-run:
+    python3 quality/evidence.py run --app lulabye --out quality/evidence/results-0.2.0.json
+
 demo:
     ./lulabye-dust --demo
 

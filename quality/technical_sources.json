@@ -1,0 +1,121 @@
+{
+  "dataset": "danielrosehill/ASR-Technical-Sentences",
+  "url": "https://huggingface.co/datasets/danielrosehill/ASR-Technical-Sentences",
+  "revision": "05399441454f62531bed66717535def05fabe604",
+  "license": "CC-BY-4.0",
+  "attribution": "ASR Technical Sentences by Daniel Rosehill, licensed under CC BY 4.0.",
+  "files": [
+    {
+      "path": "data/train-20261119T144031Z-v15i.parquet",
+      "sha256": "7cb6c426652f35ad6839d5c07455b210c7f1c7a8b26608f044edda7f5e936dd8"
+    },
+    {
+      "path": "data/train-20261120T150001Z-u40n.parquet",
+      "sha256": "6dd0d8ebe7c522ff3e761174712cdc7383ed2b623a7eabe5808df1b359e686f5"
+    },
+    {
+      "path": "data/train-20261122T121719Z-6rc2.parquet",
+      "sha256": "7d44743eccd9f0b1de77aba6322f577bc3914764b01a6664777c1834845a20f4"
+    },
+    {
+      "path": "data/train-20261123T001735Z-ykdy.parquet",
+      "sha256": "ae4fda70b76029cb253c50c91540d5f2f60c3723aa0b56ae8cfce76ab8e234d0"
+    },
+    {
+      "path": "data/train-20261123T091734Z-pmxi.parquet",
+      "sha256": "020464efaefb4bc890854a27035d4b334bae5e5e13db356d3c56885df0ebb83c"
+    },
+    {
+      "path": "data/train-20261123T134627Z-65ob.parquet",
+      "sha256": "05c46c87cf168f23c1553a2836e42c114205d8090ab5063b4292fc5c3083546c"
+    },
+    {
+      "path": "data/train-20261123T181740Z-e2fx.parquet",
+      "sha256": "e88fcb27efc8090d1e01bfe022d7b5ba219629df84870cbb66b673495c0aec7e"
+    },
+    {
+      "path": "data/train-20261123T204246Z-25th.parquet",
+      "sha256": "3fad68b93fe1c0d01b0595aabde94cc7ad1684307dd6d25b74b6064d4a8babb0"
+    },
+    {
+      "path": "data/train-20261123T213436Z-cix7.parquet",
+      "sha256": "79a844efbfebe148ba12f530242f2e3ff72073021ae543a86bd5848aac9e1a41"
+    },
+    {
+      "path": "data/train-20261124T031733Z-6egn.parquet",
+      "sha256": "3e5286e403be1ea861983cf92fadd1afa10dae07eb8cf0cbc44eb70b01e59678"
+    },
+    {
+      "path": "data/train-20261124T121752Z-giks.parquet",
+      "sha256": "b90ee781e894cd13c0db6a708927b8b94f3011be916d513242767581d157951c"
+    },
+    {
+      "path": "data/train-20261124T181808Z-w6zi.parquet",
+      "sha256": "d0458c9d6463bd6b9819ea4c94a9a5ba5f0ef0204d6b2870845a72bc57edaf36"
+    },
+    {
+      "path": "data/train-20261124T181850Z-ww2j.parquet",
+      "sha256": "c2b176260941825fab91104ec2a4d4934217dc986ac020463ba88754f0a4ee2a"
+    },
+    {
+      "path": "data/train-20261124T182151Z-p38i.parquet",
+      "sha256": "579b891c2e6609cd6134620ac9b253df4e7ef3734888a586bf249343e77bb850"
+    },
+    {
+      "path": "data/train-20261124T211744Z-exj1.parquet",
+      "sha256": "cce9e0a4faf017d2356f7dcb0b8602926b9a56abe4c2307cfb39fe91284cc74c"
+    },
+    {
+      "path": "data/train-20261124T231116Z-qmbj.parquet",
+      "sha256": "115a639d70ec526c9cb39f7601639cd8054dad10fec0057eca5874eaaaaea3d1"
+    },
+    {
+      "path": "data/train-20261125T001733Z-r0zt.parquet",
+      "sha256": "4edd6b2044040ab1365ca7b28d48bf20376367f4c20904405001e29fcb8c30f9"
+    },
+    {
+      "path": "data/train-20261125T031734Z-siqf.parquet",
+      "sha256": "891fb29e8dc631645c80429a9fbc7db975a3ce218003b7219e0fcdc4b24514a0"
+    },
+    {
+      "path": "data/train-20261125T091718Z-eq39.parquet",
+      "sha256": "62f581a236450946c4f62296a8cf45edac20e57ec648f7e81c725e3eab8e4398"
+    },
+    {
+      "path": "data/train-20261125T121738Z-57xv.parquet",
+      "sha256": "6392eab6dda166e51d179b0d1a0447335a7585ca674ef090d5fff66ec9e6fa3b"
+    },
+    {
+      "path": "data/train-20261125T151729Z-x8d2.parquet",
+      "sha256": "cd683da2e760806694cd445e64bfee291c41bbfe5fe81db9dc954ea219271166"
+    },
+    {
+      "path": "data/train-20261125T162648Z-nq5v.parquet",
+      "sha256": "6a2e269ea59eea438b60ae4cb4b9723d8aa6de8528b7f416891a494843ed9573"
+    },
+    {
+      "path": "data/train-20261125T211753Z-ynva.parquet",
+      "sha256": "f9409434f9e5add7d78ce7585faecb0a501806c59e4d4fb3c1dd0a9da5fde051"
+    },
+    {
+      "path": "data/train-20261126T181739Z-d98k.parquet",
+      "sha256": "f76c8fe17f598d605086bb0f09a3b41ee49ff3b3c09cc47ba88aa84eb302f95e"
+    },
+    {
+      "path": "data/train-20261127T001750Z-f8hq.parquet",
+      "sha256": "a3440bc2d580df19c937c5407ea9a486f2652d2dcdc119dca621fe407af92593"
+    },
+    {
+      "path": "data/train-20261127T091746Z-z57o.parquet",
+      "sha256": "f2b8f8fc24e5879223b2866e7cfae5c784b441a3bda733ae73e6760376991547"
+    },
+    {
+      "path": "data/train-20261127T113729Z-v2xm.parquet",
+      "sha256": "8c924d1871343be28365629505bf6831d090437b1a767cc7153ec6a02c608bb1"
+    },
+    {
+      "path": "data/train-20261128T024058Z-nvjc.parquet",
+      "sha256": "199f880963422c38f61e1da7ba0111dc0f35f343a42932103c2fc4dd498a72d5"
+    }
+  ]
+}

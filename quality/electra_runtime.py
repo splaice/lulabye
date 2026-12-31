@@ -143,6 +143,15 @@ NEGATIONS = {
     "aren't",
     "wasn't",
     "weren't",
+    "cant",
+    "dont",
+    "doesnt",
+    "didnt",
+    "wont",
+    "isnt",
+    "arent",
+    "wasnt",
+    "werent",
 }
 
 
@@ -151,13 +160,13 @@ def _words(text):
 
 
 def _phrase_words(text):
-    return tuple(word.casefold() for word in text.split())
+    return tuple(_words(text))
 
 
 def context_allowed(original, candidate, phrases):
-    if _words(original) == _words(candidate):
+    old, new = _words(original), _words(candidate)
+    if old == new:
         return True
-    old, new = original.split(), candidate.split()
     phrase_set = {_phrase_words(p) for p in phrases if _phrase_words(p)}
     terms = {w for p in phrase_set for w in p}
     from difflib import SequenceMatcher
@@ -170,9 +179,9 @@ def context_allowed(original, candidate, phrases):
         old_seg, new_seg = old[i1:i2], new[j1:j2]
         if not new_seg:
             return False
-        folded = tuple(w.casefold() for w in new_seg)
+        folded = tuple(new_seg)
         if folded in phrase_set or (len(new_seg) == 1 and folded[0] in terms):
-            if any(w.casefold() in NEGATIONS for w in old_seg):
+            if any(w in NEGATIONS for w in old_seg):
                 return False
             continue
         return False
@@ -205,13 +214,17 @@ def select_chunks(chunks, phrases=()):
 
     def select(chunk):
         baseline = max(chunk, key=chunk.get)
+        default = baseline
+        if all(t in scores for t in chunk):
+            default = max(chunk, key=lambda t: chunk[t] + 0.4 * scores[t])
         if not phrases:
-            if not all(t in scores for t in chunk):
-                return baseline
-            return max(chunk, key=lambda t: chunk[t] + 0.4 * scores[t])
-        allowed = [t for t in chunk if context_allowed(baseline, t, phrases)]
+            return default
+        # Guard against the normal selected transcript, not Medium's raw
+        # argmax: a hotword must not freeze an unrelated disfluent candidate
+        # or discard an ELECTRA repair.
+        allowed = [t for t in chunk if context_allowed(default, t, phrases)]
         if not allowed:
-            return baseline
+            return default
         if not all(t in scores for t in allowed):
             return max(
                 allowed,

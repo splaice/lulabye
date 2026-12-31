@@ -6,3 +6,4 @@
 - [M002 · TinyASR option sweep findings](findings/M002-tinyasr-option-sweep.md) · consolidated
 - [M003 · Phases 1-4 execution findings](findings/M003-phase-execution.md) · implemented/prototyped
 - [M004 · Release-gap validation review](findings/M004-validation.md) · gaps reviewed/closed
+- [M005 · Same-audio evaluation and public evidence](mandates/M005-same-audio-evidence.md) · approved 2026-12-31

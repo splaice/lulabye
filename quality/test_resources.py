@@ -112,6 +112,60 @@ class ResourceTests(unittest.TestCase):
                 "push to github now",
             )
 
+    def test_context_guard_keeps_unrelated_default_selection(self):
+        # Medium argmax is the disfluent "speak", while ELECTRA and the other
+        # anchors repair it to "speaker". A non-empty context list must not
+        # freeze the bad Medium baseline or change an unrelated word.
+        packet = (
+            "CHUNK|i want long form synthesis that keeps the same speak identity\n"
+            "09999200364006|i want long form synthesis that keeps the same speaker identity\n"
+            "i want long form synthesis that keeps the same speak identity"
+        )
+        chunks = [{"i want long form synthesis that keeps the same speak identity": 0.0,
+                   "i want long form synthesis that keeps the same speaker identity": -0.08}]
+        with patch.object(
+            electra_runtime,
+            "alternatives",
+            return_value=list(chunks[0]),
+        ), patch.object(
+            electra_runtime,
+            "infer",
+            return_value=[[[-42.092]], [[-44.8242]]],
+        ):
+            for phrases in ((), ("long-form synthesis",), ("GitHub",)):
+                with self.subTest(phrases=phrases):
+                    self.assertEqual(
+                        electra_runtime.select_chunks(chunks, phrases),
+                        "i want long form synthesis that keeps the same speaker identity",
+                    )
+            self.assertEqual(
+                choose_medium(
+                    "I want long form synthesis that keeps the same speeder identity.",
+                    "I want long form synthesis that keeps the same speaker identity",
+                    packet,
+                    ("long-form synthesis",),
+                ),
+                "i want long form synthesis that keeps the same speaker identity",
+            )
+
+    def test_context_handles_hyphenated_phrases_and_negations(self):
+        phrases = ("long-form synthesis",)
+        self.assertTrue(
+            electra_runtime.context_allowed(
+                "I want long formed synthesis", "I want long form synthesis", phrases
+            )
+        )
+        self.assertTrue(
+            electra_runtime.context_allowed(
+                "use long form synthesis", "use long-form synthesis", phrases
+            )
+        )
+        self.assertFalse(
+            electra_runtime.context_allowed(
+                "do not use long form synthesis", "use long-form synthesis", phrases
+            )
+        )
+
     def test_context_guard_rejects_negation_deletion(self):
         chunks = [{"do not push to get hub": 0.5, "do push to github": 0.2}]
         texts = list(chunks[0])

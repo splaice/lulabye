@@ -271,9 +271,7 @@ fn split_whitespace(text: str) -> Vec<str> {
 }
 
 fn phrase_words(phrase: str) -> Vec<str> {
-    let out: Vec<str> = []
-    for w in split_whitespace(phrase) { out.push(lower_ascii_str(w)) }
-    out
+    words(phrase)
 }
 
 fn seq_equal(a: [str], b: [str]) -> bool {
@@ -290,18 +288,17 @@ fn in_phrase_set(set: [Vec<str>], folded: [str]) -> bool {
 fn is_negation(word: str) -> bool {
     let w = lower_ascii_str(word)
     for neg in ["not", "no", "never", "none", "nothing", "cannot", "can't", "don't",
-                "doesn't", "didn't", "won't", "isn't", "aren't", "wasn't", "weren't"] {
+                "doesn't", "didn't", "won't", "isn't", "aren't", "wasn't", "weren't",
+                "cant", "dont", "doesnt", "didnt", "wont", "isnt", "arent", "wasnt", "werent"] {
         if w == neg { return true }
     }
     false
 }
 
 fn context_allowed(original: str, candidate: str, phrases: [str]) -> bool {
-    let ow = words(original)
-    let cw = words(candidate)
-    if seq_equal(ow, cw) { return true }
-    let old = split_whitespace(original)
-    let new = split_whitespace(candidate)
+    let old = words(original)
+    let new = words(candidate)
+    if seq_equal(old, new) { return true }
     let phrase_set: Vec<Vec<str>> = []
     let terms = Set.new<str>()
     for phrase in phrases {
@@ -315,10 +312,8 @@ fn context_allowed(original: str, candidate: str, phrases: [str]) -> bool {
         if op.0 == 0 { continue }
         let new_seg = new[op.3..op.4]
         if new_seg.len() == 0 { return false }
-        let folded: Vec<str> = []
-        for w in new_seg { folded.push(lower_ascii_str(w)) }
-        let allowed = in_phrase_set(phrase_set, folded) ||
-            (new_seg.len() == 1 && terms.contains(folded[0]))
+        let allowed = in_phrase_set(phrase_set, new_seg) ||
+            (new_seg.len() == 1 && terms.contains(new_seg[0]))
         if allowed {
             for w in old[op.1..op.2] {
                 if is_negation(w) { return false }
@@ -354,12 +349,11 @@ fn select_one(chunk: ElectraChunk, phrases: [str], neural: Map<str, f64>) -> str
     for i in 1..chunk.texts.len() {
         if chunk.scores[i] > chunk.scores[baseline] { baseline = i }
     }
-    if phrases.len() == 0 {
-        let all_have = true
-        for t in chunk.texts {
-            if neural.lookup(t) is .None { all_have = false; break }
-        }
-        if !all_have { return chunk.texts[baseline].clone() }
+    let all_have = true
+    for t in chunk.texts {
+        if neural.lookup(t) is .None { all_have = false; break }
+    }
+    let default_idx = if all_have {
         let best: u64 = 0
         let best_value = chunk.scores[0] + 0.4 * (neural.lookup(chunk.texts[0]) ?? 0.0)
         for i in 1..chunk.texts.len() {
@@ -369,20 +363,26 @@ fn select_one(chunk: ElectraChunk, phrases: [str], neural: Map<str, f64>) -> str
                 best_value = value
             }
         }
-        return chunk.texts[best].clone()
+        best
+    } else {
+        baseline
     }
+    if phrases.len() == 0 { return chunk.texts[default_idx].clone() }
+    // Guard against the normal selected transcript, not Medium's raw argmax:
+    // a hotword must not freeze an unrelated disfluent candidate or discard
+    // an ELECTRA repair.
     let allowed: Vec<u64> = []
-    let base_text = chunk.texts[baseline]
+    let base_text = chunk.texts[default_idx]
     for i in 0..chunk.texts.len() {
         if context_allowed(base_text, chunk.texts[i], phrases) { allowed.push(i) }
     }
     if allowed.len() == 0 { return base_text.clone() }
-    let all_have = true
+    let all_allowed = true
     for i in allowed {
-        if neural.lookup(chunk.texts[i]) is .None { all_have = false; break }
+        if neural.lookup(chunk.texts[i]) is .None { all_allowed = false; break }
     }
     let best_idx = allowed[0]
-    let best_value = if all_have {
+    let best_value = if all_allowed {
         chunk.scores[best_idx] + 0.4 * (neural.lookup(chunk.texts[best_idx]) ?? 0.0) +
             context_bonus(chunk.texts[best_idx], phrases)
     } else {
@@ -391,7 +391,7 @@ fn select_one(chunk: ElectraChunk, phrases: [str], neural: Map<str, f64>) -> str
     let best_value_mut = best_value
     for k in 1..allowed.len() {
         let i = allowed[k]
-        let value = if all_have {
+        let value = if all_allowed {
             chunk.scores[i] + 0.4 * (neural.lookup(chunk.texts[i]) ?? 0.0) +
                 context_bonus(chunk.texts[i], phrases)
         } else {
