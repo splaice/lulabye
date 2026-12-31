@@ -17,7 +17,8 @@ AGENTS = Path(".agents")
 STATE = AGENTS / ".state/enforcement.json"
 RECIPES = {
     "test-verbatim", "test-delivery", "test-workers", "test-offline",
-    "lint-runtime", "check-mandates",
+    "test-offline-prepared", "test-delivery-desktop", "lint-runtime",
+    "check-mandates", "check-consent", "check-release-evidence",
 }
 
 
@@ -112,9 +113,10 @@ def fingerprint():
     # Only used to display the last local run. Never certify a release from cache.
     digest = hashlib.sha256()
     mandates = sorted((AGENTS / "research/mandates").glob("*.md"))
-    inputs = [*Path("quality").glob("*.py"), *Path("preview").glob("*.py"),
-              Path("preview/launcher"), Path("preview/lulabye-preview"),
-              Path("preview/vocabulary.toml"), *mandates]
+    inputs = [*Path("quality").glob("*.py"), *Path("runtime").glob("*.py"),
+              Path("runtime/launcher"), Path("runtime/lulabye_launcher.py"),
+              Path("runtime/vocabulary.toml"), Path("VERSION"), Path("PKGREL"),
+              Path("packaging/version.sh"), *mandates]
     for path in sorted(inputs):
         digest.update(str(path).encode())
         digest.update(hashlib.sha256(path.read_bytes()).digest())
@@ -183,8 +185,10 @@ def run_checks(entries):
         if (proc.returncode and recipe in {"test-verbatim", "test-delivery", "test-workers"}
                 and re.search(r"^FAIL: test_", log, re.M)):
             results[recipe] = "assertion failed"
-        elif proc.returncode or (recipe != "check-mandates" and
-                               not re.search(r"^Ran [1-9]\d* tests? in ", log, re.M)):
+        elif proc.returncode or (recipe not in {
+                "check-mandates", "check-consent", "test-offline-prepared",
+                "test-delivery-desktop", "check-release-evidence"
+        } and not re.search(r"^Ran [1-9]\d* tests? in ", log, re.M)):
             results[recipe] = "failed"
         elif "skipped=" in log:
             results[recipe] = "skipped"

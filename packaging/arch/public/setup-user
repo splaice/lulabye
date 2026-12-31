@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Prepare per-user NPU models for the system package installed under /usr.
+set -euo pipefail
+umask 077
+export PYTHONDONTWRITEBYTECODE=1
+fail() { echo "LulaBye: $*" >&2; exit 1; }
+(( EUID != 0 )) || fail 'Run lulabye-setup as your desktop user, without sudo.'
+[[ $(uname -sm) == 'Linux x86_64' ]] || fail 'Requires x86-64 Linux.'
+self=$(readlink -f "$0")
+prefix=$(cd "$(dirname "$self")/../.." && pwd -P)
+lib="$prefix/lib/lulabye"
+runtime="$lib/runtime"
+tools="$lib/tools"
+bin="$prefix/bin"
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+[[ $data == /* ]] || fail 'Use an absolute XDG_DATA_HOME.'
+for tool in python3 uv curl tar sha256sum ffmpeg; do
+  command -v "$tool" >/dev/null || fail "Missing $tool. See README prerequisites."
+done
+[[ -r /usr/share/sounds/alsa/Front_Center.wav ]] || fail 'Install alsa-utils.'
+[[ -r /dev/accel/accel0 && -w /dev/accel/accel0 ]] || fail 'Check Intel NPU access at /dev/accel/accel0. See README.'
+[[ -x "$runtime/lulabye" ]] || fail "Missing packaged runtime under $lib."
+mkdir -p "$data/lulabye"
+work=$(mktemp -d "$data/lulabye/.setup.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+models="$work/lulabye/models"
+mkdir -p "$models/fastconformer" "$models/parakeet" "$models/medium/ctc" "$models/electra"
+cd "$work"
+# The Python-only wheel lacks the compiler used by this setup.
+echo 'Downloading the temporary Intel NPU compiler…'
+curl -q -fsSL --proto '=https' --retry 3 --retry-all-errors --connect-timeout 30 \
+  https://storage.openvinotoolkit.org/repositories/openvino_genai/packages/2026.5.1/linux/openvino_genai_ubuntu24_2026.5.1.0_x86_64.tar.gz \
+  -o sdk.tar.gz
+echo '82448ac2dd1f89af7e69eb53885ef176ca3aae59e2c23d875fa23271116577b3  sdk.tar.gz' | sha256sum -c -
+mkdir sdk
+tar -xzf sdk.tar.gz --strip-components=1 -C sdk
+uv pip install --target dict --python 3.12 --only-binary :all: --no-deps cmudict==1.1.1 symspellpy==6.9.0
+python3 -EBs "$tools/context.py" dict/cmudict/data dict "$models/context"
+(cd "$work" && echo '7693b3e555f45930275e2c59a6ec6c8da1d95b4f71719b303a0b7ae0473ec611  lulabye/models/context' | sha256sum -c -)
+PYTHONPATH="$work/sdk/python" OPENBLAS_NUM_THREADS=1 \
+  LD_LIBRARY_PATH="$work/sdk/runtime/lib/intel64:$work/sdk/runtime/3rdparty/tbb/lib" \
+  uv run --no-project --isolated --python 3.12 \
+  --with numpy==2.5.5 --with msgpack==1.1.2 python "$tools/models.py" "$models"
+(cd "$models" && sha256sum -c models.sha256)
+ffmpeg -v error -i /usr/share/sounds/alsa/Front_Center.wav -ar 16000 -ac 1 sample.wav
+unset LULABYE_MODE LULABYE_CONFIG LULABYE_DECODE LULABYE_CONTEXT LULABYE_GRAPH_FD
+for mode in fast accurate; do
+  result=$(XDG_DATA_HOME="$work" "$bin/lulabye" file sample.wav --mode "$mode")
+  [[ ${result,,} =~ front,?[[:space:]]+cent(er|re) ]] || fail "Unexpected $mode result: $result"
+  echo "$mode speech test passed."
+done
+# Accurate can skip these workers when the other two agree.
+XDG_DATA_HOME="$work" "$runtime/medium/worker" file sample.wav --raw >/dev/null
+head -c 1536 /dev/zero | "$runtime/electra/infer" "$models/electra/model.blob" >/dev/null
+dest="$data/lulabye/models"
+backup="$data/lulabye/.models.previous.$$"
+if [[ -e $dest || -L $dest ]]; then
+  mv "$dest" "$backup"
+fi
+if ! mv "$models" "$dest"; then
+  [[ ! -e $backup ]] || mv "$backup" "$dest"
+  fail 'Could not install prepared models.'
+fi
+rm -rf -- "$backup"
+echo "Prepared LulaBye models in $dest."
+echo 'To activate, run: omarchy dictation use lulabye'

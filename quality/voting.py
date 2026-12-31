@@ -4,7 +4,7 @@ import re
 
 
 def words(s):
-    return re.findall("[a-z0-9]+", s.lower().replace("’", "").replace("'", ""))
+    return re.findall(r"[^\W_]+", s.casefold().replace("’", "").replace("'", ""))
 
 
 def _band(primary, other, radius):

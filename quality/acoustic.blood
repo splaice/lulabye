@@ -1,5 +1,9 @@
 namespace lulabye
 
+extern service StreamIn {
+    fn read_f32(fd: i32, @ptr mut audio: [f32], bytes: u64) -> i64 = "read"
+}
+
 // Process all chunks through one stage, release the graph, then load the
 // next. Keep only the hidden states (100 x 512 floats per chunk) between them.
 fn stage(path: str, deferred: str, first: bool, audio: [f32], mut counts: [u64], mut states: [f32],
@@ -86,12 +90,102 @@ fn run_stage(request: [u64], first: bool, audio: [f32], mut counts: [u64], mut s
     used
 }
 
+fn stream_chunks(request: [u64], mut counts: [u64], mut states: [f32]) -> u64 needs { Inference, Libm, std.mem.Arena, StreamIn } {
+    let table: [f32;514] = [0.0;514]
+    let win: [f32;400] = [0.0;400]
+    for i in 0..400 {
+        win[i] = (0.5-0.5*std.f64.cos(2.0*std.f64.PI*i.to_f64()/399.0)).to_f32()
+    }
+    let edges: [f32;82] = [0.0;82]
+    let starts: [u64;81] = [0;81]
+    let bins: [u32;512] = [0;512]
+    let weights: [f32;512] = [0.0;512]
+    if twiddles(mut table) == 0 || filterbank(mut edges, mut starts, mut bins, mut weights) == 0 { return 0 }
+    let data: [f32;64000] = [0.0;64000]
+    let buf = Vec.filled(132000,0.0f32)
+    let pending: u64 = 0
+    let eof = false
+    let used: u64 = 0
+    while true {
+        while pending < 132000 && !eof {
+            let space = buf.len() - pending
+            let got = StreamIn.read_f32(0, mut buf[pending..buf.len()], space*4)
+            if got < 0 { return 0 }
+            if got == 0 { eof = true }
+            else if got%4 != 0 { return 0 }
+            else { pending = pending + (got/4).to_u64() }
+        }
+        if pending == 0 && eof { break }
+        let chunk_len = if pending >= 132000 { cut(buf[0..pending]) } else { pending }
+        if chunk_len == 0 || chunk_len > pending { return 0 }
+        if used >= counts.len() || (used+1)*51200 > states.len() { return 0 }
+        let count = (chunk_len+159)/160
+        if fused(buf[0..chunk_len],win,table,edges,starts,bins,weights,mut data) == 0 ||
+           normalize(mut data,800,count) == 0 || !feed(request,data,count) || infer(request) != 0 { return 0 }
+        counts[used] = count
+        Inference.read_data(mut states[used*51200..(used+1)*51200],request[3]+256064,204800)
+        used = used+1
+        let remain = pending - chunk_len
+        for i in 0..remain { buf[i] = buf[chunk_len+i] }
+        pending = remain
+    }
+    used
+}
+
+fn warm_acoustic(root: str, deferred: str, mut result: [u8]) -> u64 needs { Files, AudioFile, std.mem.Arena, Libm, Inference, std.sys.Env, StreamIn } {
+    let tokens = read_file(model_asset(root,"tokens.txt"),131072)
+    let offsets: [u64;1026] = [0;1026]
+    let pieces: [u8;65536] = [0;65536]
+    if !load_tokens(tokens,mut pieces,mut offsets) { return 0 }
+    let fd = Files.open(path_c(model_asset(root,"stage0.blob")),524288,0)
+    if fd < 0 { return 0 }
+    let size = Files.seek(fd,0,2)
+    if size <= 0 || size > 134217728 { Files.close(fd); return 0 }
+    let blob = Files.map(0,size.to_u64(),1,1,fd,0)
+    if blob == std.u64.MAX || blob == 0 { Files.close(fd); return 0 }
+    let request: [u64;7] = [0;7]
+    let shape: [u32;4] = [80,800,100,512]
+    if !import_graph(blob,size.to_u64(),shape,mut request) {
+        Files.unmap(blob,size.to_u64())
+        Files.close(fd)
+        return 0
+    }
+    let counts: [u64;21] = [0;21]
+    let states = Vec.filled(21*51200,0.0f32)
+    let mode: [u8;1] = [0]
+    let count: u64 = 0
+    if Files.read(0,mut mode) == 1 {
+        if mode[0] == 1 {
+            let recorded: [u64;1] = [0]
+            let samples = read_audio(deferred,mut recorded)
+            if recorded[0] >= 4000 && recorded[0] <= samples.len() {
+                let end = speech_end(samples[0..recorded[0]])
+                if end != 0 {
+                    count = run_stage(request,true,samples[0..end],mut counts,mut states,[],[],mut result)
+                }
+            }
+        } else if mode[0] == 2 {
+            count = stream_chunks(request,mut counts,mut states)
+        }
+    }
+    close_request(request)
+    Files.unmap(blob,size.to_u64())
+    Files.close(fd)
+    if count == 0 { return 0 }
+    let used = stage(model_asset(root,"stage1.blob"),"",false,[],mut counts[0..count],mut states,pieces[0..offsets[1025]],offsets,mut result)
+    let start: u64 = 0
+    while start < used && result[start] == 32 { start = start+1 }
+    while used > start && result[used-1] == 32 { used = used-1 }
+    for i in 0..(used-start) { result[i] = result[start+i] }
+    used-start
+}
+
 fn decode_file(root: str, recorded: u64, mut audio: [f32], mut result: [u8]) -> u64 needs { Files, AudioFile, std.mem.Arena, Libm, Inference, std.sys.Clock, std.sys.Env } {
     decode_acoustic(root,"",recorded,audio,mut result)
 }
 
 fn decode_acoustic(root: str, deferred: str, recorded: u64, audio: [f32], mut result: [u8]) -> u64 needs { Files, AudioFile, std.mem.Arena, Libm, Inference, std.sys.Clock, std.sys.Env } {
-    let tokens = read_file(std.path.join(root,"tokens.txt"),131072)
+    let tokens = read_file(model_asset(root,"tokens.txt"),131072)
     let offsets: [u64;1026] = [0;1026]
     let pieces: [u8;65536] = [0;65536]
     if !load_tokens(tokens,mut pieces,mut offsets) || (deferred=="" && recorded < 4000) { return 0 }
@@ -103,10 +197,10 @@ fn decode_acoustic(root: str, deferred: str, recorded: u64, audio: [f32], mut re
     let states = Vec.filled(capacity*51200,0.0f32)
     let profile = env("LULABYE_PROFILE") != ""
     let start_time = if profile { std.sys.Clock.now() } else { 0u64 }
-    let count = stage(std.path.join(root,"stage0.blob"),deferred,true,audio[0..end],mut counts,mut states,[],[],mut result)
+    let count = stage(model_asset(root,"stage0.blob"),deferred,true,audio[0..end],mut counts,mut states,[],[],mut result)
     if count==0 { return 0 }
     let mid = if profile { std.sys.Clock.now() } else { 0u64 }
-    let used = stage(std.path.join(root,"stage1.blob"),"",false,[],mut counts[0..count],mut states,pieces[0..offsets[1025]],offsets,mut result)
+    let used = stage(model_asset(root,"stage1.blob"),"",false,[],mut counts[0..count],mut states,pieces[0..offsets[1025]],offsets,mut result)
     if profile {
         let stop = std.sys.Clock.now()
         let line = std.text.concat("Stage ms ",std.text.show((mid-start_time).to_f64()/1000000.0))

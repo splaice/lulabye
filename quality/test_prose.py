@@ -43,7 +43,7 @@ class Prose(unittest.TestCase):
         self.assertEqual(render(seq, raw=True), "Are we ready?")
 
     def test_presentation(self):
-        cfg = tomllib.loads(Path("preview/vocabulary.toml").read_text())
+        cfg = tomllib.loads(Path("runtime/vocabulary.toml").read_text())
         for source, expected in [
             ("yes i can. can you hear me", "Yes, I can. Can you hear me?"),
             ("however i'm late", "However, I'm late."),

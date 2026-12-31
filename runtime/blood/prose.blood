@@ -1,0 +1,1014 @@
+namespace lulabye
+
+struct Token {
+    text: str
+    mark: str
+    lead: str
+    before: str
+    after: str
+    key: str
+    space_before: bool
+}
+
+struct Decoration {
+    before: str
+    mark: str
+    after: str
+}
+
+fn is_ascii_word(b: u8) -> bool {
+    (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57)
+}
+
+fn is_ascii_space(b: u8) -> bool {
+    b == 9 || b == 10 || b == 11 || b == 12 || b == 13 || b == 32
+}
+
+fn is_separator_cp(cp: u32) -> bool {
+    (cp >= 0x2000 && cp <= 0x206f) || (cp >= 0x3000 && cp <= 0x303f) ||
+        (cp >= 0xff00 && cp <= 0xff0f) || cp == 0x00a0 || cp == 0x00ab || cp == 0x00bb
+}
+
+fn decode_at(s: str, i: u64) -> [u64;2] {
+    let b = s.byte(i)
+    if b < 128 { return [b.to_u64(), 1] }
+    let width: u64 = if (b & 0xe0) == 0xc0 { 2 } else if (b & 0xf0) == 0xe0 { 3 } else if (b & 0xf8) == 0xf0 { 4 } else { 1 }
+    let cp: u32 = if width == 2 && i + 1 < s.len() {
+        (b - 0xc0).to_u32() * 64 + (s.byte(i + 1) - 0x80).to_u32()
+    } else if width == 3 && i + 2 < s.len() {
+        (b - 0xe0).to_u32() * 4096 + (s.byte(i + 1) - 0x80).to_u32() * 64 + (s.byte(i + 2) - 0x80).to_u32()
+    } else if width == 4 && i + 3 < s.len() {
+        (b - 0xf0).to_u32() * 262144 + (s.byte(i + 1) - 0x80).to_u32() * 4096 + (s.byte(i + 2) - 0x80).to_u32() * 64 + (s.byte(i + 3) - 0x80).to_u32()
+    } else { b.to_u32() }
+    [cp.to_u64(), width]
+}
+
+fn is_word_cp(cp: u64) -> bool {
+    cp < 128 && is_ascii_word(cp.to_u8()) || cp >= 128 && !is_separator_cp(cp.to_u32())
+}
+
+fn is_apostrophe(cp: u64) -> bool {
+    cp == 39 || cp == 0x2019
+}
+
+fn token_key(text: str) -> str {
+    let w = words(text)
+    if w.len() > 0 { return w[0].clone() }
+    let out: Vec<u8> = []
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        out.push(ascii_lower(b))
+    }
+    std.text.from_utf8(out) catch { std.Malformed { .. } => return "" }
+}
+
+fn skip_space(s: str, start: u64, end: u64) -> str {
+    let out: Vec<u8> = []
+    let i = start
+    while i < end {
+        let b = s.byte(i)
+        if !is_ascii_space(b) { out.push(b) }
+        i = i + 1
+    }
+    std.text.from_utf8(out) catch { std.Malformed { .. } => return "" }
+}
+
+fn eq_ci_bytes(s: str, word: str) -> bool {
+    if s.len() != word.len() { return false }
+    for i in 0..s.len() {
+        if ascii_lower(s.byte(i)) != ascii_lower(word.byte(i)) { return false }
+    }
+    true
+}
+
+fn is_abbrev(s: str) -> bool {
+    for w in ["mr", "mrs", "ms", "dr", "prof", "st", "vs", "etc"] {
+        if eq_ci_bytes(s, w) { return true }
+    }
+    false
+}
+
+fn starts_lower(s: str) -> bool {
+    if s.len() == 0 { return false }
+    let b = s.byte(0)
+    b >= 97 && b <= 122
+}
+
+fn is_alpha_str(s: str) -> bool {
+    if s.len() == 0 { return false }
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if !((b >= 65 && b <= 90) || (b >= 97 && b <= 122)) { return false }
+    }
+    true
+}
+
+fn all_same_mark(s: str) -> bool {
+    if s.len() < 2 { return false }
+    let first = s.byte(0)
+    if first != 44 && first != 46 && first != 33 && first != 63 { return false }
+    for i in 1..s.len() {
+        if s.byte(i) != first { return false }
+    }
+    true
+}
+
+fn ends_with_ellipsis(s: str) -> bool {
+    if s.len() >= 3 && s.byte(s.len() - 3) == 46 && s.byte(s.len() - 2) == 46 && s.byte(s.len() - 1) == 46 {
+        return true
+    }
+    s.len() >= 3 && s.byte(s.len() - 3) == 226 && s.byte(s.len() - 2) == 128 && s.byte(s.len() - 1) == 166
+}
+
+fn decoration(decor: str, boundary: bool) -> Decoration {
+    if decor.len() == 0 { return Decoration { before: "", mark: "", after: "" } }
+    if !boundary { return Decoration { before: "", mark: "", after: decor.clone() } }
+    if ends_with_ellipsis(decor) { return Decoration { before: decor.clone(), mark: "", after: "" } }
+    if all_same_mark(decor) {
+        let first = decor.byte(0)
+        if first == 46 { return Decoration { before: "", mark: ".", after: "" } }
+        return Decoration { before: "", mark: decor[0..1].clone(), after: "" }
+    }
+    let idx: i64 = -1
+    let i: u64 = 0
+    while i < decor.len() {
+        let ch = decor.byte(i)
+        if ch == 44 || ch == 46 || ch == 33 || ch == 63 {
+            if !(ch == 46 && ((i > 0 && decor.byte(i - 1) == 46) || (i + 1 < decor.len() && decor.byte(i + 1) == 46))) {
+                idx = i.to_i64()
+            }
+        }
+        i = i + 1
+    }
+    if idx < 0 { return Decoration { before: "", mark: "", after: decor.clone() } }
+    let at = idx.to_u64()
+    Decoration {
+        before: decor[0..at].clone()
+        mark: decor[at..at + 1].clone()
+        after: decor[at + 1..decor.len()].clone()
+    }
+}
+
+pub fn tokens(text: str) -> Vec<Token> {
+    let starts: Vec<u64> = []
+    let ends: Vec<u64> = []
+    let i_mut: u64 = 0
+    while i_mut < text.len() {
+        let d = decode_at(text, i_mut)
+        let cp = d[0]
+        let width = d[1]
+        if cp < 128 && is_ascii_word(cp.to_u8()) {
+            let start = i_mut
+            i_mut = i_mut + width
+            while i_mut < text.len() {
+                let nd = decode_at(text, i_mut)
+                if is_word_cp(nd[0]) {
+                    i_mut = i_mut + nd[1]
+                } else if is_apostrophe(nd[0]) && i_mut + nd[1] < text.len() {
+                    let after = decode_at(text, i_mut + nd[1])
+                    if is_word_cp(after[0]) {
+                        i_mut = i_mut + nd[1] + after[1]
+                    } else { break }
+                } else { break }
+            }
+            if cp >= 48 && cp <= 57 && i_mut < text.len() && text.byte(i_mut) == 37 {
+                i_mut = i_mut + 1
+            }
+            starts.push(start)
+            ends.push(i_mut)
+        } else if cp >= 128 && is_word_cp(cp) {
+            let start = i_mut
+            i_mut = i_mut + width
+            while i_mut < text.len() {
+                let nd = decode_at(text, i_mut)
+                if is_word_cp(nd[0]) {
+                    i_mut = i_mut + nd[1]
+                } else if is_apostrophe(nd[0]) && i_mut + nd[1] < text.len() {
+                    let after = decode_at(text, i_mut + nd[1])
+                    if is_word_cp(after[0]) {
+                        i_mut = i_mut + nd[1] + after[1]
+                    } else { break }
+                } else { break }
+            }
+            starts.push(start)
+            ends.push(i_mut)
+        } else {
+            i_mut = i_mut + width
+        }
+    }
+    let result: Vec<Token> = []
+    if starts.len() == 0 { return result }
+    let first = starts[0]
+    let prefix = skip_space(text, 0, first)
+    for idx in 0..starts.len() {
+        let start = starts[idx]
+        let end = ends[idx]
+        let body = text[start..end].clone()
+        let lead = if idx == 0 { prefix.clone() } else { "" }
+        result.push(Token {
+            text: body.clone()
+            mark: ""
+            lead: lead
+            before: ""
+            after: ""
+            key: token_key(body)
+            space_before: true
+        })
+    }
+    for idx in 0..starts.len() {
+        if idx + 1 < starts.len() {
+            let gap_start = ends[idx]
+            let gap_end = starts[idx + 1]
+            let gap = text[gap_start..gap_end]
+            let mut_spaced = false
+            let mut_first: u64 = 0
+            let mut_last: u64 = 0
+            let mut_found = false
+            let g: u64 = 0
+            while g < gap.len() {
+                if is_ascii_space(gap.byte(g)) {
+                    if !mut_found { mut_first = g; mut_found = true }
+                    mut_last = g
+                    mut_spaced = true
+                }
+                g = g + 1
+            }
+            let trailing: str = ""
+            let leading: str = ""
+            if mut_spaced {
+                trailing = gap[0..mut_first].clone()
+                leading = skip_space(gap, mut_last + 1, gap.len())
+                result[idx + 1].space_before = true
+                result[idx + 1].lead = leading
+            } else {
+                trailing = gap.clone()
+                result[idx + 1].space_before = false
+            }
+            let deco = decoration(trailing, mut_spaced)
+            let mut_mark = deco.mark
+            let mut_before = deco.before
+            let mut_after = deco.after
+            if mut_mark == "." && mut_spaced {
+                let token_text = result[idx].text
+                let next_text = result[idx + 1].text
+                if is_abbrev(token_text) || (token_text.len() == 1 && is_alpha_str(token_text) && starts_lower(next_text)) {
+                    let joined: Vec<u8> = [46]
+                    for k in 0..mut_after.len() { joined.push(mut_after.byte(k)) }
+                    mut_after = std.text.from_utf8(joined) catch { std.Malformed { .. } => "." }
+                    mut_mark = ""
+                }
+            }
+            result[idx].before = mut_before
+            result[idx].mark = mut_mark
+            result[idx].after = mut_after
+        } else {
+            let suffix = text[ends[idx]..text.len()]
+            let decor = skip_space(suffix, 0, suffix.len())
+            let deco = decoration(decor, true)
+            result[idx].before = deco.before
+            result[idx].mark = deco.mark
+            result[idx].after = deco.after
+        }
+    }
+    result
+}
+
+pub fn render_raw(seq: [Token]) -> str {
+    let out: Vec<u8> = []
+    for i in 0..seq.len() {
+        let t = seq[i]
+        if i > 0 && t.space_before { out.push(32) }
+        for k in 0..t.lead.len() { out.push(t.lead.byte(k)) }
+        for k in 0..t.text.len() { out.push(t.text.byte(k)) }
+        for k in 0..t.before.len() { out.push(t.before.byte(k)) }
+        for k in 0..t.mark.len() { out.push(t.mark.byte(k)) }
+        for k in 0..t.after.len() { out.push(t.after.byte(k)) }
+    }
+    std.text.from_utf8(out) catch { std.Malformed { .. } => return "" }
+}
+
+fn token_new(text: str, mark: str, lead: str, before: str, after: str, space_before: bool) -> Token {
+    Token {
+        text: text.clone()
+        mark: mark.clone()
+        lead: lead.clone()
+        before: before.clone()
+        after: after.clone()
+        key: token_key(text)
+        space_before: space_before
+    }
+}
+
+fn token_copy(t: Token) -> Token {
+    Token {
+        text: t.text.clone()
+        mark: t.mark.clone()
+        lead: t.lead.clone()
+        before: t.before.clone()
+        after: t.after.clone()
+        key: t.key.clone()
+        space_before: t.space_before
+    }
+}
+
+fn keys_of(seq: [Token]) -> Vec<str> {
+    let keys: Vec<str> = []
+    for i in 0..seq.len() { keys.push(seq[i].key.clone()) }
+    keys
+}
+
+fn is_end_mark(s: str) -> bool {
+    s.len() == 1 && (s.byte(0) == 46 || s.byte(0) == 63 || s.byte(0) == 33)
+}
+
+fn project_indices(keys: [str], source: [Token]) -> Vec<i64> {
+    let source_keys = keys_of(source)
+    let slots = align(keys, source_keys)
+    let mapped: Vec<i64> = []
+    let mut_cursor: u64 = 0
+    for i in 0..slots.len() {
+        if i % 2 == 1 {
+            if slots[i].len() > 0 { mapped.push(mut_cursor.to_i64()) }
+            else { mapped.push(-1) }
+        }
+        mut_cursor = mut_cursor + slots[i].len()
+    }
+    mapped
+}
+
+fn token_at(seq: [Token], index: i64) -> Token {
+    if index >= 0 && index.to_u64() < seq.len() { return token_copy(seq[index.to_u64()]) }
+    token_new("", "", "", "", "", true)
+}
+
+fn build_restored(key: str, fast_w: Token, alt_w: Token, medium_w: Token, has_fast: bool, has_alt: bool, has_medium: bool) -> Token {
+    let text = key.clone()
+    let matched_fast = has_fast && fast_w.key == key
+    let matched_alt = has_alt && alt_w.key == key
+    let matched_medium = has_medium && medium_w.key == key
+    if matched_fast { text = fast_w.text.clone() }
+    else if matched_alt { text = alt_w.text.clone() }
+    else if matched_medium { text = medium_w.text.clone() }
+    let mut_mark: str = ""
+    if has_fast { mut_mark = fast_w.mark.clone() }
+    if has_alt && alt_w.mark.len() > 0 && (mut_mark.len() == 0 || (mut_mark == "," && is_end_mark(alt_w.mark))) {
+        mut_mark = alt_w.mark.clone()
+    }
+    let anchor_ok = has_fast || matched_alt || matched_medium
+    let anchor = if has_fast { fast_w }
+        else if matched_alt { alt_w }
+        else if matched_medium { medium_w }
+        else { token_new("", "", "", "", "", true) }
+    if anchor_ok {
+        return Token {
+            text: text
+            mark: mut_mark
+            lead: anchor.lead.clone()
+            before: anchor.before.clone()
+            after: anchor.after.clone()
+            key: key.clone()
+            space_before: anchor.space_before
+        }
+    }
+    token_new(text, mut_mark, "", "", "", true)
+}
+
+pub fn restore_two(fast: str, parakeet: str) -> Vec<Token> {
+    let a = tokens(fast)
+    let b = tokens(parakeet)
+    let primary = keys_of(a)
+    let other = keys_of(b)
+    let out: Vec<Token> = []
+    let same = primary.len() == other.len()
+    let equal = same && {
+        let ok = true
+        for i in 0..primary.len() {
+            if primary[i] != other[i] { ok = false }
+        }
+        ok
+    }
+    if equal {
+        for i in 0..a.len() {
+            let t = token_copy(a[i])
+            let alt = b[i]
+            let mark = if alt.mark.len() > 0 && (t.mark.len() == 0 || (t.mark == "," && is_end_mark(alt.mark))) {
+                alt.mark.clone()
+            } else { t.mark.clone() }
+            out.push(Token {
+                text: t.text
+                mark: mark
+                lead: t.lead
+                before: t.before
+                after: t.after
+                key: t.key
+                space_before: t.space_before
+            })
+        }
+        return out
+    }
+    for i in 0..a.len() { out.push(token_copy(a[i])) }
+    out
+}
+
+pub fn restore_three(fast: str, parakeet: str, medium: str) -> Vec<Token> {
+    let a = tokens(fast)
+    let b = tokens(parakeet)
+    let c = tokens(medium)
+    let primary = keys_of(a)
+    let other = keys_of(b)
+    let third = keys_of(c)
+    let same = primary.len() == other.len()
+    let equal = same && {
+        let ok = true
+        for i in 0..primary.len() {
+            if primary[i] != other[i] { ok = false }
+        }
+        ok
+    }
+    if equal {
+        let out: Vec<Token> = []
+        for i in 0..a.len() {
+            let t = token_copy(a[i])
+            let alt = b[i]
+            let mark = if alt.mark.len() > 0 && (t.mark.len() == 0 || (t.mark == "," && is_end_mark(alt.mark))) {
+                alt.mark.clone()
+            } else { t.mark.clone() }
+            out.push(Token {
+                text: t.text
+                mark: mark
+                lead: t.lead
+                before: t.before
+                after: t.after
+                key: t.key
+                space_before: t.space_before
+            })
+        }
+        return out
+    }
+    let keys = vote(primary, other, third)
+    let pf = project_indices(keys, a)
+    let pb = project_indices(keys, b)
+    let pc = project_indices(keys, c)
+    let out: Vec<Token> = Vec.with_capacity(keys.len())
+    for i in 0..keys.len() {
+        let fi = if i < pf.len() { pf[i] } else { -1 }
+        let bi = if i < pb.len() { pb[i] } else { -1 }
+        let ci = if i < pc.len() { pc[i] } else { -1 }
+        out.push(build_restored(keys[i].clone(), token_at(a, fi), token_at(b, bi), token_at(c, ci), fi >= 0, bi >= 0, ci >= 0))
+    }
+    out
+}
+
+fn has_whitespace(s: str) -> bool {
+    for i in 0..s.len() {
+        if is_ascii_space(s.byte(i)) { return true }
+    }
+    false
+}
+
+fn push_str_bytes(mut out: Vec<u8>, s: str) {
+    for i in 0..s.len() { out.push(s.byte(i)) }
+}
+
+fn bytes_str(data: [u8]) -> str {
+    let copy: Vec<u8> = []
+    for i in 0..data.len() { copy.push(data[i]) }
+    std.text.from_utf8(copy) catch { std.Malformed { .. } => return "" }
+}
+
+fn is_alpha_byte(b: u8) -> bool {
+    (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
+}
+
+fn word_eq(a: str, b: str) -> bool { a == b }
+
+fn lower_ascii_str(s: str) -> str {
+    let out: Vec<u8> = []
+    for i in 0..s.len() { out.push(ascii_lower(s.byte(i))) }
+    bytes_str(out)
+}
+
+fn rstrip_commas(s: str) -> str {
+    let end = s.len()
+    while end > 0 && s.byte(end - 1) == 44 { end = end - 1 }
+    s[0..end].clone()
+}
+
+fn rstrip_commas_lower(s: str) -> str {
+    lower_ascii_str(rstrip_commas(s))
+}
+
+fn join_space(items: [str]) -> str {
+    let out: Vec<u8> = []
+    for i in 0..items.len() {
+        if i > 0 { out.push(32) }
+        push_str_bytes(mut out, items[i])
+    }
+    bytes_str(out)
+}
+
+fn starts_with_space_ci(s: str, pat: str) -> bool {
+    if s.len() < pat.len() { return false }
+    for i in 0..pat.len() {
+        if ascii_lower(s.byte(i)) != ascii_lower(pat.byte(i)) { return false }
+    }
+    true
+}
+
+fn is_word_byte(b: u8) -> bool {
+    is_ascii_word(b) || b >= 128
+}
+
+fn intro_word(w: str) -> bool {
+    word_eq(w, "hi") || word_eq(w, "hello") || word_eq(w, "hey") || word_eq(w, "um") ||
+        word_eq(w, "okay") || word_eq(w, "ok") || word_eq(w, "well") || word_eq(w, "so") ||
+        word_eq(w, "yes") || word_eq(w, "no")
+}
+
+// Remove the leading conditional clause used only for question detection.
+fn strip_if_clause(s: str) -> str {
+    let first = ""
+    let i: u64 = 0
+    while i < s.len() && !is_ascii_space(s.byte(i)) { i = i + 1 }
+    first = s[0..i].clone()
+    let lower = lower_ascii_str(first)
+    if !(word_eq(lower, "if") || word_eq(lower, "when") || word_eq(lower, "once")) {
+        return s.clone()
+    }
+    let comma = s.find(",") catch { NotFound { .. } => { return s.clone() } }
+    if comma + 1 >= s.len() || s.byte(comma + 1) != 32 { return s.clone() }
+    let at = comma + 1
+    while at < s.len() && s.byte(at) == 32 { at = at + 1 }
+    s[at..s.len()].clone()
+}
+
+// Remove leading conversational fillers exactly when followed by optional comma and space.
+fn strip_intros(s: str) -> str {
+    let pos: u64 = 0
+    let again = true
+    while again {
+        let matched = false
+        for w in ["hi", "hello", "hey", "um", "okay", "ok", "well", "so", "yes", "no"] {
+            if pos + w.len() <= s.len() && starts_with_space_ci(s[pos..s.len()], w) {
+                let at = pos + w.len()
+                if at < s.len() && s.byte(at) == 44 { at = at + 1 }
+                if at < s.len() && s.byte(at) == 32 {
+                    let end = at
+                    while end < s.len() && s.byte(end) == 32 { end = end + 1 }
+                    pos = end
+                    matched = true
+                    break
+                }
+            }
+        }
+        if !matched { again = false }
+    }
+    s[pos..s.len()].clone()
+}
+
+fn question(phrase: str) -> bool {
+    let rest = strip_intros(strip_if_clause(phrase))
+    let w = words(rest)
+    if w.len() == 0 { return false }
+    let limit = if w.len() < 5 { w.len() } else { 5 }
+    let lower: Vec<str> = []
+    for i in 0..limit { lower.push(w[i].clone()) }
+    let first = lower[0]
+    if word_eq(first, "whats") || word_eq(first, "wheres") || word_eq(first, "whens") ||
+        word_eq(first, "whos") || word_eq(first, "hows") || word_eq(first, "whys") {
+        return true
+    }
+    if word_eq(first, "can") || word_eq(first, "could") || word_eq(first, "would") ||
+        word_eq(first, "will") || word_eq(first, "should") || word_eq(first, "did") ||
+        word_eq(first, "do") || word_eq(first, "does") || word_eq(first, "are") ||
+        word_eq(first, "is") || word_eq(first, "have") || word_eq(first, "has") ||
+        word_eq(first, "was") || word_eq(first, "were") {
+        if lower.len() > 1 {
+            let second = lower[1]
+            if word_eq(second, "i") || word_eq(second, "we") || word_eq(second, "you") ||
+                word_eq(second, "he") || word_eq(second, "she") || word_eq(second, "they") ||
+                word_eq(second, "it") || word_eq(second, "there") || word_eq(second, "this") ||
+                word_eq(second, "that") || word_eq(second, "the") {
+                return true
+            }
+        }
+    }
+    if word_eq(first, "who") || word_eq(first, "what") || word_eq(first, "where") ||
+        word_eq(first, "when") || word_eq(first, "why") || word_eq(first, "how") ||
+        word_eq(first, "which") {
+        let idx = 1
+        if idx < lower.len() && (word_eq(lower[idx], "time") || word_eq(lower[idx], "much") ||
+            word_eq(lower[idx], "many") || word_eq(lower[idx], "long")) { idx = idx + 1 }
+        if idx < lower.len() {
+            let aux = lower[idx]
+            if word_eq(aux, "is") || word_eq(aux, "are") || word_eq(aux, "was") ||
+                word_eq(aux, "were") || word_eq(aux, "can") || word_eq(aux, "could") ||
+                word_eq(aux, "would") || word_eq(aux, "will") || word_eq(aux, "do") ||
+                word_eq(aux, "does") || word_eq(aux, "did") || word_eq(aux, "has") ||
+                word_eq(aux, "have") || word_eq(aux, "should") { return true }
+        }
+    }
+    false
+}
+
+fn question_tag(phrase: str) -> bool {
+    let lower = lower_ascii_str(phrase)
+    for tag in [", right", ", isn't it", ", don't you", ", aren't you", ", won't you", ", can we", ", shall we"] {
+        if lower.ends_with(tag) { return true }
+    }
+    false
+}
+
+fn is_modal(k: str) -> bool {
+    word_eq(k, "should") || word_eq(k, "could") || word_eq(k, "would") ||
+        word_eq(k, "might") || word_eq(k, "must") || word_eq(k, "will")
+}
+
+fn is_intro_key(k: str) -> bool {
+    word_eq(k, "hi") || word_eq(k, "hey") || word_eq(k, "hello") || word_eq(k, "okay") ||
+        word_eq(k, "ok") || word_eq(k, "well") || word_eq(k, "yes") || word_eq(k, "no") ||
+        word_eq(k, "so") || word_eq(k, "thanks")
+}
+
+fn all_intro(current: [str]) -> bool {
+    for w in current {
+        if !is_intro_key(rstrip_commas_lower(w)) { return false }
+    }
+    true
+}
+
+fn starts_turn(current: [str], seq: [Token], i: u64) -> bool {
+    if current.len() == 0 || i + 1 >= seq.len() { return false }
+    let token = seq[i]
+    let comma = current[current.len() - 1].ends_with(",")
+    if !comma && !(token.text.len() > 0 && token.text.byte(0) >= 65 && token.text.byte(0) <= 90) {
+        return false
+    }
+    if current.len() < 2 || (current.len() < 4 && !comma) { return false }
+    if all_intro(current) { return false }
+    let prefix_parts: Vec<str> = []
+    let end = if i + 5 < seq.len() { i + 5 } else { seq.len() }
+    for j in i..end { prefix_parts.push(seq[j].text.clone()) }
+    let prefix = join_space(prefix_parts)
+    if word_eq(token.key, "thank") && word_eq(seq[i + 1].key, "you") {
+        return question(join_space(current)) || token.text == "Thank"
+    }
+    if !question(prefix) || is_intro_key(token.key) { return false }
+    let upper = token.text.len() > 0 && token.text.byte(0) >= 65 && token.text.byte(0) <= 90
+    if !upper && !(word_eq(token.key, "how") || word_eq(token.key, "hows") ||
+        word_eq(token.key, "what") || word_eq(token.key, "whats") ||
+        word_eq(token.key, "where") || word_eq(token.key, "wheres") ||
+        word_eq(token.key, "why") || word_eq(token.key, "when") ||
+        ((word_eq(token.key, "can") || word_eq(token.key, "could") ||
+          word_eq(token.key, "would") || word_eq(token.key, "will") ||
+          word_eq(token.key, "do") || word_eq(token.key, "did") ||
+          word_eq(token.key, "are") || word_eq(token.key, "have") ||
+          word_eq(token.key, "should")) &&
+         (word_eq(seq[i + 1].key, "you") || word_eq(seq[i + 1].key, "i") ||
+          word_eq(seq[i + 1].key, "we")))) {
+        return false
+    }
+    let last = rstrip_commas_lower(current[current.len() - 1])
+    if word_eq(last, "and") || word_eq(last, "or") || word_eq(last, "but") ||
+        word_eq(last, "because") || word_eq(last, "if") || word_eq(last, "that") ||
+        word_eq(last, "whether") || word_eq(last, "wonder") || word_eq(last, "know") ||
+        word_eq(last, "ask") || word_eq(last, "asked") || word_eq(last, "say") ||
+        word_eq(last, "says") || word_eq(last, "said") || word_eq(last, "like") ||
+        word_eq(last, "about") {
+        return false
+    }
+    let first = rstrip_commas_lower(current[0])
+    if word_eq(first, "if") || word_eq(first, "when") || word_eq(first, "while") ||
+        word_eq(first, "unless") || word_eq(first, "before") || word_eq(first, "after") ||
+        word_eq(first, "since") || word_eq(first, "although") || word_eq(first, "once") ||
+        word_eq(first, "until") || word_eq(first, "given") || word_eq(first, "assuming") {
+        return false
+    }
+    true
+}
+
+fn capitalize_text(text: str) -> str {
+    capitalize_sentence(text)
+}
+
+fn has_upper_suffix(word: str) -> bool {
+    for i in 1..word.len() {
+        if word.byte(i) >= 65 && word.byte(i) <= 90 { return true }
+    }
+    false
+}
+
+fn capitalize_sentence(text: str) -> str {
+    // Port of the Python capitalize_sentence: skip camelCase words.
+    let out: Vec<u8> = []
+    let i: u64 = 0
+    let found = false
+    while i < text.len() {
+        let b = text.byte(i)
+        if is_alpha_byte(b) {
+            let end = i + 1
+            while end < text.len() {
+                let c = text.byte(end)
+                if is_alpha_byte(c) || (c >= 48 && c <= 57) || c == 39 || c == 95 || c == 45 || c == 46 || c == 226 || c == 128 || c == 153 { end = end + 1 }
+                else { break }
+            }
+            let word = text[i..end]
+            if !has_upper_suffix(word) { out.push(ascii_lower(b) - 32) } else { out.push(b) }
+            for k in i + 1..text.len() { out.push(text.byte(k)) }
+            found = true
+            break
+        }
+        if b >= 48 && b <= 57 {
+            for k in 0..text.len() { out.push(text.byte(k)) }
+            found = true
+            break
+        }
+        i = i + 1
+    }
+    if !found { for k in 0..text.len() { out.push(text.byte(k)) } }
+    bytes_str(out)
+}
+
+fn word_boundary_after(s: str, at: u64) -> bool {
+    at >= s.len() || !is_word_byte(s.byte(at))
+}
+
+fn is_comma_before(s: str, space_at: u64) -> bool {
+    space_at > 0 && s.byte(space_at - 1) == 44
+}
+
+fn punct_special(s: str) -> str {
+    // (?<!,) (or (?:should|could|would|will) (?:we|you|they|I)\b) -> , or ...
+    let out: Vec<u8> = []
+    let i: u64 = 0
+    while i < s.len() {
+        if s.byte(i) == 32 && !is_comma_before(s, i) && i + 1 < s.len() && s.byte(i + 1) == 111 {
+            let rest = s[i + 1..s.len()]
+            let matched_end = pattern_end(rest)
+            if matched_end > 0 {
+                out.push(44)
+                for k in 0..matched_end { out.push(rest.byte(k)) }
+                i = i + 1 + matched_end
+                continue
+            }
+        }
+        out.push(s.byte(i))
+        i = i + 1
+    }
+    let a = bytes_str(out)
+    // (?<!,) and (I (?:wanted|thought|decided|needed)\b) -> , and I ...
+    let out2: Vec<u8> = []
+    let i2: u64 = 0
+    while i2 < a.len() {
+        if a.byte(i2) == 32 && !is_comma_before(a, i2) && i2 + 1 < a.len() && a.byte(i2 + 1) == 97 {
+            let rest = a[i2 + 1..a.len()]
+            let e = and_pattern_end(rest)
+            if e > 0 {
+                out2.push(44)
+                for k in 0..e { out2.push(rest.byte(k)) }
+                i2 = i2 + 1 + e
+                continue
+            }
+        }
+        out2.push(a.byte(i2))
+        i2 = i2 + 1
+    }
+    let b = bytes_str(out2)
+    let c = remove_weekday_at_comma(b)
+    fix_trailing_right(c)
+}
+
+fn pattern_end(rest: str) -> u64 {
+    for aux in ["should", "could", "would", "will"] {
+        if rest.starts_with("or ") && rest.len() > 3 + aux.len() + 1 {
+            if starts_with_space_ci(rest[3..rest.len()], aux) && rest.byte(3 + aux.len()) == 32 {
+                let at = 3 + aux.len() + 1
+                for subj in ["we", "you", "they", "I"] {
+                    if at + subj.len() <= rest.len() && starts_with_space_ci(rest[at..rest.len()], subj) &&
+                        word_boundary_after(rest, at + subj.len()) {
+                        return at + subj.len()
+                    }
+                }
+            }
+        }
+    }
+    0
+}
+
+fn and_pattern_end(rest: str) -> u64 {
+    if !rest.starts_with("and ") || rest.len() < 7 { return 0 }
+    if !(rest.byte(4) == 73 && rest.byte(5) == 32) { return 0 }
+    for verb in ["wanted", "thought", "decided", "needed"] {
+        if rest.len() >= 6 + verb.len() && starts_with_space_ci(rest[6..rest.len()], verb) &&
+            word_boundary_after(rest, 6 + verb.len()) {
+            return 6 + verb.len()
+        }
+    }
+    0
+}
+
+fn remove_weekday_at_comma(s: str) -> str {
+    let out: Vec<u8> = []
+    let i: u64 = 0
+    while i < s.len() {
+        let found = false
+        if i == 0 || !is_word_byte(s.byte(i - 1)) {
+            for day in ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] {
+                if i + day.len() + 5 <= s.len() && starts_with_space_ci(s[i..s.len()], day) &&
+                    s[i + day.len()..i + day.len() + 5] == ", at " {
+                    for k in 0..day.len() { out.push(s.byte(i + k)) }
+                    for k in 0..4 { out.push(s.byte(i + day.len() + 1 + k)) }
+                    i = i + day.len() + 5
+                    found = true
+                    break
+                }
+            }
+        }
+        if found { continue }
+        out.push(s.byte(i))
+        i = i + 1
+    }
+    bytes_str(out)
+}
+
+fn fix_trailing_right(s: str) -> str {
+    if !s.ends_with(" right") { return s.clone() }
+    let before = s[0..s.len() - 6]
+    let lower = lower_ascii_str(before)
+    for word in ["correctly", "working", "ready", "okay"] {
+        if lower.ends_with(word) {
+            let at = before.len() - word.len()
+            if at == 0 || !is_word_byte(before.byte(at - 1)) {
+                let out: Vec<u8> = []
+                push_str_bytes(mut out, before)
+                out.push(44)
+                push_str_bytes(mut out, " right")
+                return bytes_str(out)
+            }
+        }
+    }
+    s.clone()
+}
+
+fn repair_boundaries(seq: Vec<Token>) -> Vec<Token> {
+    let out: Vec<Token> = []
+    let start: u64 = 0
+    let i: u64 = 0
+    while i < seq.len() {
+        let mut_t = token_copy(seq[i])
+        if out.len() > 0 && out[out.len() - 1].mark == "?" &&
+            (word_eq(out[out.len() - 1].key, "else") || word_eq(out[out.len() - 1].key, "anything") ||
+             word_eq(out[out.len() - 1].key, "something") || word_eq(out[out.len() - 1].key, "anyone")) &&
+            (word_eq(mut_t.key, "i") || word_eq(mut_t.key, "you") ||
+             word_eq(mut_t.key, "we") || word_eq(mut_t.key, "they")) &&
+            i + 1 < seq.len() && is_modal(seq[i + 1].key) {
+            let end_mark: str = ""
+            let end = if i + 15 < seq.len() { i + 15 } else { seq.len() }
+            let found = false
+            for u in seq[i + 1..end] {
+                if is_end_mark(u.mark) { end_mark = u.mark.clone(); found = true; break }
+            }
+            if found && end_mark == "?" {
+                out.items.set(out.len() - 1, token_with_mark(token_copy(out[out.len() - 1]), ""))
+                if mut_t.key != "i" {
+                    let lower = lower_ascii_str(mut_t.text)
+                    mut_t = token_with_text(mut_t, lower)
+                }
+            }
+        }
+        if out.len() > 0 && is_end_mark(out[out.len() - 1].mark) { start = i }
+        if i - start >= 3 && (word_eq(mut_t.key, "thats") || word_eq(mut_t.key, "its") || word_eq(mut_t.key, "heres")) &&
+            mut_t.text.len() > 0 && mut_t.text.byte(0) >= 65 && mut_t.text.byte(0) <= 90 &&
+            out.len() > 0 &&
+            (word_eq(out[out.len() - 1].key, "dollar") || word_eq(out[out.len() - 1].key, "dollars") ||
+             word_eq(out[out.len() - 1].key, "euro") || word_eq(out[out.len() - 1].key, "euros") ||
+             word_eq(out[out.len() - 1].key, "percent")) &&
+            out[out.len() - 1].mark.len() == 0 {
+            out.items.set(out.len() - 1, token_with_mark(token_copy(out[out.len() - 1]), "."))
+            start = i
+        }
+        out.push(mut_t)
+        i = i + 1
+    }
+    out
+}
+
+fn token_with_mark(t: Token, mark: str) -> Token {
+    Token {
+        text: t.text.clone()
+        mark: mark.clone()
+        lead: t.lead.clone()
+        before: t.before.clone()
+        after: t.after.clone()
+        key: t.key.clone()
+        space_before: t.space_before
+    }
+}
+
+fn token_with_text(t: Token, text: str) -> Token {
+    Token {
+        text: text.clone()
+        mark: t.mark.clone()
+        lead: t.lead.clone()
+        before: t.before.clone()
+        after: t.after.clone()
+        key: token_key(text)
+        space_before: t.space_before
+    }
+}
+
+fn finish_phrase(current: [str], mark: str, suffix: str) -> str {
+    let phrase = rstrip_commas(join_space(current))
+    phrase = capitalize_text(phrase)
+    phrase = punct_special(phrase)
+    let mut_mark = mark.clone()
+    if (mut_mark.len() == 0 || mut_mark == ".") && (question(phrase) || question_tag(phrase)) {
+        mut_mark = "?"
+    }
+    let ending = if mut_mark.len() == 0 && !ends_with_ellipsis(phrase) { "." } else { mut_mark }
+    let out: Vec<u8> = []
+    push_str_bytes(mut out, phrase)
+    push_str_bytes(mut out, ending)
+    push_str_bytes(mut out, suffix)
+    bytes_str(out)
+}
+
+pub fn faithful(text: str) -> str {
+    if !has_whitespace(text) { return text.clone() }
+    let seq = repair_boundaries(tokens(text))
+    if seq.len() == 0 { return text.clone() }
+    let sentences: Vec<str> = []
+    let current: Vec<str> = []
+    let i: u64 = 0
+    while i < seq.len() {
+        let token = seq[i]
+        if starts_turn(current, seq, i) {
+            if current.len() > 0 {
+                sentences.push(finish_phrase(current, "", ""))
+                current.clear()
+            }
+        }
+        if current.len() >= 4 && (token.text == "However" || token.text == "Then") {
+            if current.len() > 0 {
+                sentences.push(finish_phrase(current, "", ""))
+                current.clear()
+            }
+        }
+        let mut_token = token_copy(token)
+        if current.len() >= 4 && (token.text == "But" || token.text == "And" || token.text == "So") {
+            if !current[current.len() - 1].ends_with(",") {
+                current.items.set(current.len() - 1, std.text.concat(current[current.len() - 1], ","))
+            }
+            mut_token = token_with_text(mut_token, token.key)
+        }
+        let mut_text = mut_token.text.clone()
+        if word_eq(token.key, "i") ||
+            (mut_text.len() >= 2 && (mut_text.byte(0) == 105 || mut_text.byte(0) == 73) &&
+             (mut_text.byte(1) == 39 || (mut_text.len() >= 3 && mut_text.byte(1) == 226 && mut_text.byte(2) == 128 && mut_text.len() >= 4 && mut_text.byte(3) == 153))) {
+            let out: Vec<u8> = [73]
+            for k in 1..mut_text.len() { out.push(mut_text.byte(k)) }
+            mut_text = bytes_str(out)
+        }
+        if current.len() == 0 && token.mark.len() == 0 && i + 1 < seq.len() &&
+            (word_eq(token.key, "however") || word_eq(token.key, "therefore") ||
+             word_eq(token.key, "meanwhile") || word_eq(token.key, "finally") ||
+             word_eq(token.key, "yes") || word_eq(token.key, "no") ||
+             word_eq(token.key, "okay") || word_eq(token.key, "ok")) &&
+            (!(word_eq(token.key, "yes") || word_eq(token.key, "no")) ||
+             (word_eq(seq[i + 1].key, "i") || word_eq(seq[i + 1].key, "we") ||
+              word_eq(seq[i + 1].key, "you") || word_eq(seq[i + 1].key, "it") ||
+              word_eq(seq[i + 1].key, "that") || word_eq(seq[i + 1].key, "they"))) {
+            mut_text = std.text.concat(mut_text, ",")
+        }
+        let piece_parts: Vec<u8> = []
+        push_str_bytes(mut piece_parts, mut_token.lead)
+        push_str_bytes(mut piece_parts, mut_text)
+        push_str_bytes(mut piece_parts, mut_token.before)
+        if mut_token.mark == "," {
+            piece_parts.push(44)
+            push_str_bytes(mut piece_parts, mut_token.after)
+        } else if !is_end_mark(mut_token.mark) {
+            push_str_bytes(mut piece_parts, mut_token.after)
+        }
+        let piece = bytes_str(piece_parts)
+        if current.len() > 0 && !mut_token.space_before {
+            current.items.set(current.len() - 1, std.text.concat(current[current.len() - 1], piece))
+        } else {
+            current.push(piece)
+        }
+        if is_end_mark(mut_token.mark) {
+            sentences.push(finish_phrase(current, mut_token.mark, mut_token.after))
+            current.clear()
+        }
+        i = i + 1
+    }
+    if current.len() > 0 { sentences.push(finish_phrase(current, "", "")) }
+    let result = join_space(sentences)
+    let a = words(text)
+    let b = words(result)
+    if a.len() != b.len() { return text.clone() }
+    for i in 0..a.len() {
+        if a[i] != b[i] { return text.clone() }
+    }
+    result
+}

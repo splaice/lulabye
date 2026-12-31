@@ -7,6 +7,8 @@ import sys
 
 import openvino as ov
 
+from model_manifest import write_manifest
+
 tools = Path(__file__).resolve().parent
 runtime = Path(sys.argv[1]).resolve()
 base = Path(".build/quality")
@@ -85,3 +87,5 @@ for name, (repo, rev, weights, sha, vocab, vocab_sha) in models.items():
             raise SystemExit(f"Unsupported graph size for {name}/{graph}")
         shutil.copyfile(folder / graph, target / graph)
     shutil.copyfile(folder / vocab, target / vocab)
+
+write_manifest(runtime)

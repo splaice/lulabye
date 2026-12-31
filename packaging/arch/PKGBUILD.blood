@@ -1,7 +1,7 @@
 # Local prebuilt worker archive, assembled by just package-blood.
 pkgname=lulabye
-pkgver=0.1.0
-pkgrel=10
+pkgver=@PKGVER@
+pkgrel=@PKGREL@
 pkgdesc='Blood offline English dictation for Omarchy with direct Intel NPU inference'
 arch=(x86_64)
 license=('MIT' 'LicenseRef-NVIDIA-NGC' 'Apache-2.0')

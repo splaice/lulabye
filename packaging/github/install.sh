@@ -2,11 +2,13 @@
 # Install for one user. Do not activate a dictation provider without their choice.
 set -euo pipefail
 umask 077
+export PYTHONDONTWRITEBYTECODE=1
 root=$(cd "$(dirname "$0")" && pwd -P)
 bin="$HOME/.local/bin"
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
-dest="$data/lulabye-preview-66"
-commands=(lulabye-preview omarchy-dictation-lulabye-preview)
+version=$(<"$root/runtime/VERSION")
+dest="$data/lulabye-$version"
+commands=(lulabye omarchy-dictation-lulabye)
 fail() { echo "LulaBye: $*" >&2; exit 1; }
 (( EUID != 0 )) || fail 'Run as your desktop user, without sudo.'
 [[ $(uname -sm) == 'Linux x86_64' ]] || fail 'Requires x86-64 Linux.'
@@ -39,20 +41,21 @@ PYTHONPATH="$work/sdk/python" OPENBLAS_NUM_THREADS=1 \
   LD_LIBRARY_PATH="$work/sdk/runtime/lib/intel64:$work/sdk/runtime/3rdparty/tbb/lib" \
   uv run --no-project --isolated --python 3.12 \
   --with numpy==2.5.5 --with msgpack==1.1.2 python "$root/tools/models.py" "$work/app"
+(cd "$work/app" && sha256sum -c models.sha256)
 ffmpeg -v error -i /usr/share/sounds/alsa/Front_Center.wav -ar 16000 -ac 1 sample.wav
 unset LULABYE_MODE LULABYE_CONFIG LULABYE_DECODE LULABYE_CONTEXT LULABYE_GRAPH_FD
 for mode in fast accurate; do
-  result=$(app/lulabye-preview file sample.wav --mode "$mode")
+  result=$(app/lulabye file sample.wav --mode "$mode")
   [[ ${result,,} =~ front,?[[:space:]]+cent(er|re) ]] || fail "Unexpected $mode result: $result"
   echo "$mode speech test passed."
 done
 # Accurate can skip these workers when the other two agree.
 app/medium/worker file sample.wav --raw >/dev/null
-/usr/bin/python3 -ISB -c 'import sys; sys.path.insert(0,"app"); import electra_runtime as e; e.infer(["front center"])'
+head -c 1536 /dev/zero | app/electra/infer app/electra/model.blob >/dev/null
 mv -T --no-clobber app "$dest"
 [[ ! -e app ]] || fail 'Another install appeared during setup.'
 for cmd in "${commands[@]}"; do
   ln -sT "$dest/$cmd" "$bin/$cmd"
 done
 echo "Installed in $dest. Your dictation provider is unchanged."
-echo 'To activate, make sure ~/.local/bin is on PATH and run omarchy dictation use lulabye-preview'
+echo 'To activate, make sure ~/.local/bin is on PATH and run omarchy dictation use lulabye'

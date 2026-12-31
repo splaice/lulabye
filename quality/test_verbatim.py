@@ -7,18 +7,15 @@ import unittest
 from pathlib import Path
 
 
-class PreviewFixture(unittest.TestCase):
+class RuntimeFixture(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        self.app = self.root / "lulabye-preview"
-        shutil.copy("preview/launcher", self.app)
-        shutil.copy("preview/lulabye-preview", self.root / "driver")
-        shutil.copy("preview/prose.py", self.root)
-        shutil.copy("quality/voting.py", self.root)
-        shutil.copy("preview/vocabulary.toml", self.root)
-        shutil.copy("quality/electra_runtime.py", self.root)
+        self.app = self.root / "lulabye"
+        shutil.copy("runtime/launcher", self.app)
+        shutil.copy(".build/runtime-driver", self.root / "driver")
+        shutil.copy("runtime/vocabulary.toml", self.root)
         for model in ("fastconformer", "parakeet", "medium"):
             worker = self.root / model / "worker"
             worker.parent.mkdir()
@@ -48,7 +45,7 @@ class PreviewFixture(unittest.TestCase):
         return self.run_app("file", path, *args, style=style)
 
 
-class Verbatim(PreviewFixture):
+class Verbatim(RuntimeFixture):
 
     def test_default_keeps_words(self):
         text = "Um, I, I said Friday, I mean Saturday at three. Actually, make that four. New paragraph. Twelve hundred dollars."
@@ -103,3 +100,61 @@ class Verbatim(PreviewFixture):
         self.assertEqual(self.replay(text, "--raw").stdout, text + "\n")
         for word in ("foo-bar", "$1,200", "N.P.U.", "café", "C++"):
             self.assertEqual(self.replay(word).stdout, word + "\n")
+
+    def test_accurate_preserves_symbols_and_quotes(self):
+        text = 'Check foo-bar $1,200 N.P.U. café C++ and "go now".'
+        for args in (("--mode", "accurate"), ("--mode", "accurate", "--raw")):
+            with self.subTest(args=args):
+                result = self.replay(text, *args)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, text + "\n")
+
+    def test_ellipsis_and_abbreviations(self):
+        for text in (
+            "I think so...",
+            "Wait... what happened?",
+            "Use e.g. the API. Then stop.",
+        ):
+            with self.subTest(text=text):
+                for args in ((), ("--mode", "accurate")):
+                    result = self.replay(text, *args)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout, text + "\n")
+                self.assertEqual(self.replay(text, "--raw").stdout, text + "\n")
+
+    def test_duplicate_punctuation(self):
+        self.assertEqual(
+            self.replay("hello,, world..").stdout,
+            "Hello, world.\n",
+        )
+        self.assertEqual(
+            self.replay("wait?? stop.. now").stdout,
+            "Wait? Stop. Now.\n",
+        )
+        self.assertEqual(
+            self.replay("hello,, world..", "--raw").stdout,
+            "hello,, world..\n",
+        )
+
+    def test_invalid_context_config_fails_closed(self):
+        (self.root / "vocabulary.toml").write_text('[context]\nterms = "GitHub"\n')
+        result = self.replay("hello", "--mode", "accurate")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(result.stdout)
+
+    def test_camel_case_identifier(self):
+        result = self.replay("iPhone is ready")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "iPhone is ready.\n")
+
+    def test_long_transcript_sentences(self):
+        text = (
+            "Check the deployment path /srv/app, the port 8080 and the NPU driver. "
+            "Do not remove the backup, and preserve \"Friday, I mean Saturday\" exactly. "
+            "Use e.g. the API when the cache is warm. "
+            "Report the result without rewriting any words."
+        )
+        for args in ((), ("--mode", "accurate")):
+            result = self.replay(text, *args)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, text + "\n")

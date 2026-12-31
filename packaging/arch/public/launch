@@ -1,8 +1,22 @@
 #!/usr/bin/bash
 set -eu
-app="${XDG_DATA_HOME:-$HOME/.local/share}/lulabye-preview/pacman-66/${0##*/}"
-if (( EUID == 0 )) || [[ $app != /* || ! -x $app ]]; then
-  echo 'Run lulabye-preview-setup as your desktop user before using LulaBye.' >&2
+name=${0##*/}
+self=$(command -v -- "$0" 2>/dev/null || true)
+[[ -n $self ]] || self=$0
+bin=$(dirname "$(readlink -f "$self")")
+prefix=$(cd "$bin/.." && pwd -P)
+runtime="$prefix/lib/lulabye/runtime"
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+models="$data/lulabye/models"
+if [[ ! -x "$runtime/$name" ]]; then
+  echo 'LulaBye is not installed correctly; reinstall the package.' >&2
   exit 1
 fi
-exec "$app" "$@"
+if [[ $name == lulabye && ${1-} != --help && ${1-} != -h && ${1-} != --version ]] ||
+   [[ $name == omarchy-dictation-lulabye && ${1-} != stop ]]; then
+  if [[ ! -s "$models/context" || ! -s "$models/medium/ctc/NPU.blob" || ! -s "$models/electra/model.blob" ]]; then
+    echo 'Run lulabye-setup as your desktop user before using LulaBye.' >&2
+    exit 1
+  fi
+fi
+exec "$runtime/$name" "$@"

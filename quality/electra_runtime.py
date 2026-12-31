@@ -1,21 +1,24 @@
 """Shared WordPiece encoding, NPU packet format and ELECTRA scoring."""
 
 import math
+import os
 import re
 import struct
 import subprocess
 from functools import lru_cache
-from pathlib import Path
 
-work = Path(__file__).resolve().parent / "electra"
-if work.parent.name == "quality":
-    work = work.parent.parent / ".build/quality/electra"
+base_dir = os.path.dirname(os.path.abspath(__file__))
+if os.path.basename(base_dir) == "quality":
+    work = os.path.join(os.path.dirname(base_dir), ".build/quality/electra")
+else:
+    work = os.path.join(base_dir, "electra")
 
 @lru_cache(maxsize=1)
 def vocabulary():
     import hashlib
 
-    data = (work / "vocab.txt").read_bytes()
+    with open(os.path.join(work, "vocab.txt"), "rb") as handle:
+        data = handle.read()
     if (
         hashlib.sha256(data).hexdigest()
         != "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
@@ -63,7 +66,7 @@ def infer(texts, resident=False, process=None):
         return []
     pad = (-len(data)) % 8
     packet = b"".join(struct.pack("<48i", *ids) for ids, _ in data + data[:1] * pad)
-    cmd = [work / "infer", work / "model.blob"]
+    cmd = [os.path.join(work, "infer"), os.path.join(work, "model.blob")]
     if resident:
         cmd.append("ctc/NPU.blob")
     if process is None:
@@ -124,7 +127,75 @@ def rescore(payload):
     return select_chunks(parse_packet(payload))
 
 
-def select_chunks(chunks):
+NEGATIONS = {
+    "not",
+    "no",
+    "never",
+    "none",
+    "nothing",
+    "cannot",
+    "can't",
+    "don't",
+    "doesn't",
+    "didn't",
+    "won't",
+    "isn't",
+    "aren't",
+    "wasn't",
+    "weren't",
+}
+
+
+def _words(text):
+    return re.findall(r"[^\W_]+", text.casefold().replace("’", "").replace("'", ""))
+
+
+def _phrase_words(text):
+    return tuple(word.casefold() for word in text.split())
+
+
+def context_allowed(original, candidate, phrases):
+    if _words(original) == _words(candidate):
+        return True
+    old, new = original.split(), candidate.split()
+    phrase_set = {_phrase_words(p) for p in phrases if _phrase_words(p)}
+    terms = {w for p in phrase_set for w in p}
+    from difflib import SequenceMatcher
+
+    for tag, i1, i2, j1, j2 in SequenceMatcher(
+        None, old, new, autojunk=False
+    ).get_opcodes():
+        if tag == "equal":
+            continue
+        old_seg, new_seg = old[i1:i2], new[j1:j2]
+        if not new_seg:
+            return False
+        folded = tuple(w.casefold() for w in new_seg)
+        if folded in phrase_set or (len(new_seg) == 1 and folded[0] in terms):
+            if any(w.casefold() in NEGATIONS for w in old_seg):
+                return False
+            continue
+        return False
+    return True
+
+
+def context_bonus(text, phrases):
+    tokens = _words(text)
+    total = 0.0
+    for phrase in phrases:
+        needle = _words(phrase)
+        if not needle:
+            continue
+        count = sum(
+            1
+            for i in range(len(tokens) - len(needle) + 1)
+            if tokens[i : i + len(needle)] == needle
+        )
+        total += 1.3 * len(needle) * count
+    return total
+
+
+def select_chunks(chunks, phrases=()):
     texts = alternatives([{"chunks": chunks}])
     values = infer(texts)
     scores = {
@@ -133,8 +204,22 @@ def select_chunks(chunks):
     }
 
     def select(chunk):
-        if not all(t in scores for t in chunk):
-            return max(chunk, key=chunk.get)
-        return max(chunk, key=lambda t: chunk[t] + 0.4 * scores[t])
+        baseline = max(chunk, key=chunk.get)
+        if not phrases:
+            if not all(t in scores for t in chunk):
+                return baseline
+            return max(chunk, key=lambda t: chunk[t] + 0.4 * scores[t])
+        allowed = [t for t in chunk if context_allowed(baseline, t, phrases)]
+        if not allowed:
+            return baseline
+        if not all(t in scores for t in allowed):
+            return max(
+                allowed,
+                key=lambda t: chunk[t] + context_bonus(t, phrases),
+            )
+        return max(
+            allowed,
+            key=lambda t: chunk[t] + 0.4 * scores[t] + context_bonus(t, phrases),
+        )
 
     return " ".join(select(c) for c in chunks)

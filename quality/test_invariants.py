@@ -1,15 +1,16 @@
-"""Deterministic checks at the preview driver boundary; no real workers."""
+"""Deterministic checks at the runtime driver boundary; no real workers."""
 
 import ast
 from pathlib import Path
 import unittest
 from unittest.mock import patch
 
+import neural
 import prose
-from test_verbatim import PreviewFixture
+from test_verbatim import RuntimeFixture
 
 
-class Delivery(PreviewFixture):
+class Delivery(RuntimeFixture):
     def setUp(self):
         super().setUp()
         # Capture bytes, including any accidental terminal newline. Never type.
@@ -44,7 +45,7 @@ class Delivery(PreviewFixture):
     def test_capture_routes_and_raw(self):
         self.stub("record", "head -c 16000 /dev/zero\nprintf R >&2")
         for name in ("fastconformer", "parakeet"):
-            self.stub(f"{name}/warm", "head -c 1 >/dev/null\necho 'Do not submit.'")
+            self.stub(f"{name}/warm", "cat >/dev/null\necho 'Do not submit.'")
         for args, output in [(("--type",), "typed"), ((), "copied")]:
             result = self.run_app("hold", *args, "--mode", "accurate")
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -55,13 +56,22 @@ class Delivery(PreviewFixture):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.root / "typed").read_bytes(), text.encode())
 
+    def test_capture_stream_failure_falls_back(self):
+        self.stub("record", "head -c 16000 /dev/zero\nprintf R >&2")
+        for name in ("fastconformer", "parakeet"):
+            self.stub(f"{name}/warm", "exit 1")
+            self.stub(f"{name}/worker", "echo 'Fallback text.'")
+        result = self.run_app("hold", "--mode", "accurate")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.root / "copied").read_bytes(), b"Fallback text.")
+
     def test_controls_never_reach_typing(self):
         result = self.replay("echo text\nexit", "--type")
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse((self.root / "typed").exists())
 
 
-class Workers(PreviewFixture):
+class Workers(RuntimeFixture):
     def test_cpu_device_is_rejected(self):
         result = self.replay("hello", "--device", "CPU")
         self.assertNotEqual(result.returncode, 0)
@@ -74,6 +84,38 @@ class Workers(PreviewFixture):
             result = self.replay("hello", "--mode", mode)
             self.assertNotEqual(result.returncode, 0)
             self.assertFalse(result.stdout)
+
+    def test_empty_worker_cannot_commit_output(self):
+        for model in ("fastconformer", "parakeet", "medium"):
+            (self.root / model / "worker").write_text("#!/bin/sh\nexit 0\n")
+        for mode in ("fast", "accurate"):
+            result = self.replay("hello", "--mode", mode)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(result.stdout)
+        (self.root / "fastconformer/worker").write_text("#!/bin/sh\necho ' '\n")
+        result = self.replay("hello", "--mode", "fast")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(result.stdout)
+
+    def test_guard_handles_word_count_and_unicode(self):
+        with patch.object(
+            neural,
+            "frequencies",
+            return_value={"hello": 0, "world": 0, "cafe": 0, "café": 0},
+        ):
+            self.assertFalse(neural.acceptable("hello world", "hello"))
+            self.assertFalse(neural.acceptable("hello", "hello world"))
+            self.assertTrue(neural.acceptable("café", "cafe"))
+            self.assertFalse(neural.acceptable("hello", "worlds"))
+            self.assertTrue(
+                neural.acceptable("push to get hub", "push to github", ("GitHub",))
+            )
+            self.assertFalse(
+                neural.acceptable("push to get hub", "push to github", ("GitLab",))
+            )
+            self.assertFalse(
+                neural.acceptable("do not push to get hub", "do push to github", ("GitHub",))
+            )
 
     def test_budget_flag_and_worker_exit(self):
         for model in ("fastconformer", "parakeet"):
@@ -104,7 +146,7 @@ def suspect_imports(source):
 
 class RuntimeImports(unittest.TestCase):
     def test_runtime_dependencies(self):
-        for path in ("preview/lulabye-preview", "preview/prose.py",
+        for path in ("runtime/lulabye_launcher.py", "runtime/prose.py",
                      "quality/voting.py", "quality/electra_runtime.py"):
             with self.subTest(path=path):
                 self.assertEqual(list(suspect_imports(Path(path).read_text())), [],

@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-30",
+  "candidate_revision": "working-tree",
+  "p003": {
+    "short_clips": 1182,
+    "long_pairs": 10,
+    "metrics": {
+      "peak_pss_mb": 139.64,
+      "peak_anon_mb": 16.18,
+      "preload_pss_mb": 18.94,
+      "cpu_ms": 171.31,
+      "wall_ms": 177.86,
+      "wall_p95_ms": 301.53,
+      "long_peak_pss_mb": 176.5,
+      "long_cpu_ms": 276.74,
+      "long_wall_ms": 1082.29
+    },
+    "budgets_passed": true,
+    "npu_placement": "2 workers loaded libze_intel_npu, 0 loaded OpenVINO",
+    "idle_cleanup": "no leftover worker processes after file/capture checks"
+  },
+  "g004": {
+    "private_sway_foot_typing": true,
+    "clipboard": true,
+    "verbatim_replay": true
+  },
+  "g005": {
+    "synthetic_matched_correct": "14/14",
+    "synthetic_distractor_correct": "3/14",
+    "false_substitutions": 0,
+    "negation_changes": 0
+  },
+  "g006": {
+    "capture_sessions": {"passed": 1000, "total": 1000, "wilson95_lower": 0.99617},
+    "recovery_sessions": {"passed": 400, "total": 400, "wilson95_lower": 0.99049},
+    "failure_checks": {
+      "corrupt_asset": true,
+      "microphone_loss": true,
+      "unavailable_npu": true,
+      "memory_pressure": true,
+      "interrupted_capture_cleanup": true,
+      "racing_hold_no_duplicate": true,
+      "no_audio_transcript_persistence": true
+    },
+    "upgrade_preservation": {
+      "user_upgrade_rollback": true,
+      "package_install_upgrade_rollback": true,
+      "config_and_prepared_data_preserved": true
+    },
+    "offline_prepared": true
+  }
+}

@@ -62,7 +62,7 @@ while True:
                                       stdout=sp.PIPE, stderr=sp.PIPE) as worker:
                             try:
                                 wait_for(d / "started")
-                                if os.getenv("LULABYE_PREVIEW_TIMING"):
+                                if os.getenv("LULABYE_CANDIDATE_TIMING"):
                                     time.sleep(.35)  # Allow the first graph to load during capture.
                                 start = time.monotonic_ns()
                                 held.unlink()

@@ -1,0 +1,37 @@
+Package {
+    name: "runtime"
+    deps: [Dep { name: "toml", source: .Blood }]
+    ffi: Ffi {
+        symbols: [
+            "_exit",
+            "access",
+            "close",
+            "dup2",
+            "execl",
+            "execlp",
+            "fcntl",
+            "fork",
+            "fstat",
+            "kill",
+            "lseek",
+            "memfd_create",
+            "open",
+            "pipe2",
+            "poll",
+            "pread",
+            "prctl",
+            "pwrite",
+            "read",
+            "sched_getaffinity",
+            "sched_setaffinity",
+            "setenv",
+            "setrlimit",
+            "signal",
+            "unsetenv",
+            "usleep",
+            "waitpid",
+            "write"
+        ]
+        linux: Link { libs: ["m"] }
+    }
+}

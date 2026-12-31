@@ -3,7 +3,7 @@ set positional-arguments
 default:
     @just --list
 
-# Fast local checks. No device access, downloads or desktop interaction.
+# Local checks, including prepared offline and isolated-compositor checks.
 verify:
     @uv run --offline --no-project --with pyyaml==6.0.5 python -B quality/enforcement.py verify
 
@@ -34,36 +34,58 @@ check-budgets all_log long_log:
 test-enforcement:
     @uv run --offline --no-project --with pyyaml==6.0.5 python -B quality/gate_tests.py
 
-test-verbatim:
-    @mkdir -p .build
-    @TMPDIR="$PWD/.build" PYTHONPATH=preview:quality python3 -B -m unittest test_verbatim
+check-consent:
+    @python3 -B quality/check_consent.py
 
-test-delivery:
-    @mkdir -p .build
-    @TMPDIR="$PWD/.build" PYTHONPATH=preview:quality python3 -B -m unittest test_invariants.Delivery
+check-release-evidence:
+    @python3 -B quality/check_release_evidence.py
 
-test-workers:
+# Real prepared-runtime offline check (no sockets; uses installed/dev runtime).
+test-offline-prepared:
+    @PYTHONPATH=runtime:quality python3 -B quality/offline_prepared.py "${LULABYE_TEST_CANDIDATE:-.build/lulabye/usr/lib/lulabye/lulabye}"
+
+# Private Sway/foot real typing, clipboard and verbatim replay check.
+test-delivery-desktop:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    candidate="${LULABYE_TEST_CANDIDATE:-$PWD/.build/lulabye/usr/lib/lulabye/lulabye}"
+    LULABYE_TEST_CANDIDATE="$candidate" LULABYE_MODE=accurate LULABYE_TEST_VERBATIM=1 python3 native/wayland.py --candidate
+
+test-verbatim: blood-runtime
     @mkdir -p .build
-    @TMPDIR="$PWD/.build" PYTHONPATH=preview:quality python3 -B -m unittest test_resources test_invariants.Workers
+    @TMPDIR="$PWD/.build" PYTHONPATH=runtime:quality python3 -B -m unittest test_verbatim
+
+test-delivery: blood-runtime
+    @mkdir -p .build
+    @TMPDIR="$PWD/.build" PYTHONPATH=runtime:quality python3 -B -m unittest test_invariants.Delivery
+
+test-workers: blood-runtime
+    @mkdir -p .build
+    @TMPDIR="$PWD/.build" PYTHONPATH=runtime:quality python3 -B -m unittest test_resources test_invariants.Workers
 
 test-offline:
     @mkdir -p .build
-    @TMPDIR="$PWD/.build" PYTHONPATH=preview:quality python3 -B quality/offline.py
+    @TMPDIR="$PWD/.build" PYTHONPATH=runtime:quality python3 -B quality/offline.py
 
 lint-runtime:
-    @PYTHONPATH=preview:quality python3 -B -m unittest test_invariants.RuntimeImports
+    @PYTHONPATH=runtime:quality python3 -B -m unittest test_invariants.RuntimeImports
 
 # Build the model-free GitHub archive from source.
 package: workers
     bash packaging/github/build.sh
 
+# Build the public GitHub archive and public Arch package.
+release-artifacts: package
+    bash packaging/arch/public/build
+
 workers: blood-sdk dust blood-desktop blood-npu
     bash npu/build.sh acoustic
-    bash preview/record.sh
-    bash preview/neural.sh
+    bash runtime/record.sh
+    bash runtime/neural.sh
+    bash runtime/driver.sh
 
-test: blood-sdk test-blood-wav test-dust
-    PYTHONPATH=preview python3 -m unittest discover -s quality
+test: blood-sdk blood-runtime test-blood-wav test-dust
+    PYTHONPATH=runtime python3 -m unittest discover -s quality
 
 blood-sdk:
     bash blood/sdk.sh
@@ -76,8 +98,11 @@ dust:
     cd overlay && ../.build/blood-sdk/blood check && ../.build/blood-sdk/blood lint && ../.build/blood-sdk/blood build overlay --release --emit staticlib --emit-header ../.build/render.h -o ../.build/render.a
     cc -std=c11 -O2 -Wall -I.build overlay/wayland.c .build/layer.o .build/render.a -lwayland-client -ljson-c -lm -o lulabye-dust
 
-preview:
-    ./lulabye-dust --preview
+version:
+    @packaging/version.sh --pkgversion
+
+demo:
+    ./lulabye-dust --demo
 
 test-dust: dust
     #!/usr/bin/env bash
@@ -107,6 +132,9 @@ test-blood-wav: blood-unit
     mkdir -p .build/blood
     cd blood && ../.build/blood-sdk/blood build lulabye --release --emit cdylib -o ../.build/blood/wav.so
     python3 blood/test_wav.py
+
+blood-runtime: blood-sdk
+    bash runtime/driver.sh
 
 blood-native:
     bash native/build.sh

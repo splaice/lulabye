@@ -36,6 +36,26 @@ fn read_file(path: str, limit: u64) -> Vec<u8> needs { Files, std.mem.Arena } {
     if Files.read(fd,mut bytes) != len { return [] }
     bytes
 }
+// Installed package runtimes keep binaries under /usr and per-user prepared
+// models under XDG_DATA_HOME/lulabye/models. Local development builds
+// keep the model files beside the worker binary; prefer those when present.
+fn model_asset(root: str, name: str) -> str needs { Files, std.mem.Arena, std.sys.Env } {
+    let local = std.path.join(root, name)
+    if exists(local) { return local }
+    let data = env("XDG_DATA_HOME")
+    if data == "" {
+        let home = env("HOME")
+        if home == "" { return local }
+        data = std.path.join(home, ".local/share")
+    }
+    let component = match std.path.file_name_view(root) {
+        .Some(name) => name.to_owned()
+        .None => ""
+    }
+    if component == "" { return local }
+    std.path.join(data, std.path.join("lulabye/models", std.path.join(component, name)))
+}
+
 fn settings(root: str) -> str needs { Files, std.mem.Arena, std.sys.Env } {
     let explicit = env("LULABYE_CONFIG")
     if explicit != "" { return explicit }

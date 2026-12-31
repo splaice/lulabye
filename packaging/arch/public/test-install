@@ -17,29 +17,38 @@ export XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache" XDG_RUNTIME
 unset LD_LIBRARY_PATH LULABYE_CONFIG LULABYE_MODE
 cd "$HOME"
 "${pm[@]}" -U "$package"
-"${pm[@]}" -Qk lulabye-preview
-[[ $(command -v lulabye-preview-setup) == "$root/usr/bin/lulabye-preview-setup" ]]
-if lulabye-preview --help; then exit 1; fi
-lulabye-preview-setup
-app="$XDG_DATA_HOME/lulabye-preview/pacman-66"
-[[ $(find "$app" -name '*.blob' | wc -l) == 6 && -s $app/context ]]
-if lulabye-preview-setup; then exit 1; fi
+"${pm[@]}" -Qk lulabye
+[[ $(command -v lulabye) == "$root/usr/bin/lulabye" ]]
+[[ $(command -v lulabye-setup) == "$root/usr/bin/lulabye-setup" ]]
+lulabye --help >/dev/null
+[[ $(lulabye --version) == "$(cat "$root/usr/lib/lulabye/runtime/VERSION")" ]]
+[[ -s $root/usr/lib/lulabye/runtime/VERSION ]]
+[[ -d $root/usr/lib/lulabye/runtime && -d $root/usr/lib/lulabye/tools ]]
+[[ ! -e $root/usr/lib/lulabye/runtime/context ]]
+[[ -z $(find "$root/usr" -name '*.blob' -print) ]]
+[[ -e $root/usr/lib/udev/rules.d/71-lulabye-npu.rules ]]
+lulabye-setup
+models="$XDG_DATA_HOME/lulabye/models"
+[[ $(find "$models" -name '*.blob' | wc -l) == 6 && -s $models/context && -s $models/models.sha256 ]]
+(cd "$models" && sha256sum -c models.sha256)
 if [[ $previous ]]; then
   "${pm[@]}" -U "$previous"
-  "${pm[@]}" -Qk lulabye-preview
+  "${pm[@]}" -Qk lulabye
 fi
 "${pm[@]}" -U "$package"
-"${pm[@]}" -Qk lulabye-preview
-[[ ! -e $root/usr/lib/lulabye-preview/context ]]
-[[ -z $(find "$root/usr" -name '*.blob' -print) ]]
+"${pm[@]}" -Qk lulabye
+[[ ! -e "$root/usr/lib/lulabye/runtime/context" ]]
+[[ -s $models/context ]]
 ffmpeg -loglevel error -i /usr/share/sounds/alsa/Front_Center.wav -ar 16000 -ac 1 sample.wav
 for mode in fast accurate; do
-  result=$(lulabye-preview file sample.wav --mode "$mode")
+  result=$(lulabye file sample.wav --mode "$mode")
   echo "$mode $result"
   [[ ${result,,} =~ front,?[[:space:]]+cent(er|re) ]]
 done
-omarchy-dictation-lulabye-preview stop
-"${pm[@]}" -R lulabye-preview
-[[ ! -e $root/usr/lib/lulabye-preview && -s $app/context ]]
-[[ -z $(find "$root" -name '*lulabye-preview*' -print) ]]
+omarchy-dictation-lulabye stop
+"${pm[@]}" -R lulabye
+[[ ! -e "$root/usr/lib/lulabye" ]]
+[[ ! -e "$root/usr/bin/lulabye" ]]
+[[ -s $models/context ]]
+[[ ! -e $root/usr/lib/udev/rules.d/71-lulabye-npu.rules ]]
 echo 'Install, setup, replacement, speech and removal passed.'

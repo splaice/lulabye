@@ -6,7 +6,7 @@ microphone levels supplied by the recorder.
 
 From the repository root, run `just blood-sdk` and `just test-blood-wav`
 for the kernel tests and integer PCM conversion checks. Run `just package`
-to build the [installable preview](../README.md#installation).
+to build the [installable runtime](../README.md#installation).
 
 See the [kernel contracts](../SPEC.md) for the FFT, normalization,
 chunking, decoding and WAV input requirements.

@@ -1,0 +1,45 @@
+pkgname=lulabye
+pkgver=@PKGVER@
+pkgrel=@PKGREL@
+pkgdesc='Local Fast and Accurate English dictation runtime for Intel NPU'
+arch=(x86_64)
+license=('MIT' 'LicenseRef-NVIDIA-NGC' 'Apache-2.0')
+depends=(bash coreutils util-linux glibc libgcc json-c intel-npu-driver level-zero-loader
+         libsndfile wayland pipewire-audio wl-clipboard wtype)
+options=('!debug' '!lto' '!strip')
+source=("runtime.tar")
+sha256sums=('@snapshot@')
+COMPRESSZST=(zstd -c -T2 -3 -)
+
+check() {
+  cd "$srcdir/runtime"
+  ./lulabye --help
+}
+
+package() {
+  local lib="$pkgdir/usr/lib/$pkgname"
+  local share="$pkgdir/usr/share/$pkgname"
+  install -dm755 "$lib" "$pkgdir/usr/bin" "$pkgdir/usr/share/licenses" "$share"
+  cp -r "$srcdir/runtime/." "$lib/"
+  cp -r "$srcdir/licenses" "$pkgdir/usr/share/licenses/$pkgname"
+  # Arch packages keep shared read-only data under /usr/share; keep the
+  # runtime's relative layout with symlinks into the packaged data files.
+  local data_files=(
+    context
+    vocabulary.toml
+    electra/model.blob electra/vocab.txt
+    fastconformer/stage0.blob fastconformer/stage1.blob fastconformer/tokens.txt
+    parakeet/stage0.blob parakeet/stage1.blob parakeet/tokens.txt
+    medium/ctc/NPU.blob medium/ctc/tokens.txt
+  )
+  local rel
+  for rel in "${data_files[@]}"; do
+    [[ -e "$lib/$rel" ]] || continue
+    install -Dm644 "$lib/$rel" "$share/$rel"
+    rm -f "$lib/$rel"
+    ln -s "$(realpath -m --relative-to="$(dirname "$lib/$rel")" "$share/$rel")" "$lib/$rel"
+  done
+  install -Dm644 "$srcdir/71-lulabye-npu.rules" "$pkgdir/usr/lib/udev/rules.d/71-lulabye-npu.rules"
+  ln -s "../lib/$pkgname/lulabye" "$pkgdir/usr/bin/lulabye"
+  ln -s "../lib/$pkgname/omarchy-dictation-lulabye" "$pkgdir/usr/bin/omarchy-dictation-lulabye"
+}

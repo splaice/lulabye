@@ -2,8 +2,10 @@
 # Validate the NPU-only deployment using only installed assets and public audio.
 set -euo pipefail
 root=${1:-}
+here=$(dirname "$(realpath "$0")")
 if [[ -z $root ]]; then
-  test "$(pacman -Q lulabye)" = "lulabye 0.1.0-10"
+  expected="lulabye $(bash "$here/../version.sh" --pkgversion)"
+  test "$(pacman -Q lulabye)" = "$expected"
   pacman -Qk lulabye
 fi
 bin="$root/usr/bin/lulabye"

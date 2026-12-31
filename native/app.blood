@@ -15,7 +15,7 @@ fn decode_file(root: str, cache: str, mode: u64, recorded: u64, mut audio: [f32]
     transcribe(blob,size.to_u64(),tokens,recorded,mut audio,mut result)
 }
 
-fn run() -> u8 needs { Files, AudioFile, std.mem.Arena, std.sys.Env, std.sys.Clock, std.os.Libc, Libm, Inference, Desktop } {
+fn run() -> u8 needs { Files, AudioFile, std.mem.Arena, std.sys.Env, std.sys.Clock, std.os.Libc, Libm, Inference, Desktop, Sink } {
     let args = std.os.args()
     let exe = std.os.self_path() catch { std.os.Errno { .. } => { return 1 } }
     let root = std.path.parent(exe) catch { std.NotFound { .. } => { return 1 } }

@@ -9,7 +9,7 @@ import time
 root = Path(__file__).resolve().parents[1]
 direct = sys.argv[1:] in (["--direct"], ["--timing"])
 exe = root / ("lulabye-desktop" if direct else "lulabye-native")
-if sys.argv[1:] in (["--timing"], ["--preview"]) and "LULABYE_TEST_CANDIDATE" in os.environ:
+if sys.argv[1:] in (["--timing"], ["--candidate"]) and "LULABYE_TEST_CANDIDATE" in os.environ:
     exe = Path(os.environ["LULABYE_TEST_CANDIDATE"])
 device = "CTC"
 with tempfile.TemporaryDirectory() as tmp:
@@ -40,7 +40,7 @@ open("received", "wb").write(data)
         return sp.run(args, cwd=d, env=env, capture_output=True, check=True, timeout=15).stdout
 
     expected = b"Front left."
-    if sys.argv[1:] == ["--preview"]:
+    if sys.argv[1:] == ["--candidate"]:
         env["LULABYE_MODE"] = os.environ["LULABYE_MODE"]
         (d/"speech.wav").write_bytes((root/".build/quality/audio/237-134500-0027.wav").read_bytes())
         expected = b"Marie's face fell under his brooding gaze."
@@ -62,7 +62,7 @@ open("received", "wb").write(data)
                     assert (d/"received").read_bytes() == expected
                 finally:
                     terminal.terminate()
-            if sys.argv[1:] == ["--timing"] or (sys.argv[1:] == ["--preview"] and os.getenv("LULABYE_PREVIEW_TIMING")):
+            if sys.argv[1:] == ["--timing"] or (sys.argv[1:] == ["--candidate"] and os.getenv("LULABYE_CANDIDATE_TIMING")):
                 from release_time import benchmark
                 benchmark(root, d, env, wait_for, run)
             # Replace only the audio source. Use the real compositor and clipboard.
@@ -81,9 +81,9 @@ open("received", "wb").write(data)
                     assert run("wl-paste","-n") == expected
                 finally:
                     p.terminate()
-            if sys.argv[1:] == ["--preview"]:
+            if sys.argv[1:] == ["--candidate"]:
                 # Exercise detached Omarchy start/stop and typed output together.
-                adapter = exe.resolve().with_name("omarchy-dictation-lulabye-preview")
+                adapter = exe.resolve().with_name("omarchy-dictation-lulabye")
                 for name in ("started", "received", "ready"):
                     (d/name).unlink(missing_ok=True)
                 with sp.Popen(["foot", "-c", "/dev/null", d/"receiver"], cwd=d, env=env,
@@ -103,8 +103,10 @@ open("received", "wb").write(data)
                     import shutil
                     test = d/"verbatim"
                     (test/"fastconformer").mkdir(parents=True)
-                    for name in ("driver","prose.py","voting.py","vocabulary.toml"):
-                        shutil.copy(exe.resolve().parent/name,test/name)
+                    for name in ("driver","lulabye_driver.py","prose.py","voting.py","vocabulary.toml"):
+                        source = exe.resolve().parent / name
+                        if source.exists():
+                            shutil.copy(source, test / name)
                     mock = test/"fastconformer/worker"
                     mock.write_text("#!/bin/sh\necho 'Um, Friday, I mean Saturday. New paragraph. Actually, make that four.'\n")
                     mock.chmod(0o700)

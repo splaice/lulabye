@@ -7,9 +7,10 @@ Run from the checkout. Requires `just`, Linux with `libseccomp.so.2`, Python
 uv run --no-project --with pyyaml==6.0.5 python -c 'import yaml'
 ```
 
-The recipes use the offline cache. They do not start real inference, access
-the microphone, type into a desktop or install hooks. Packaging is separate:
-`just package` alone makes no readiness claim.
+Most recipes use the offline cache and fixed/fixture outputs. The prepared
+offline and private-Sway delivery checks start real NPU inference and type only
+into an isolated compositor, never the user's desktop or microphone. Packaging
+is separate: `just package` alone makes no readiness claim.
 
 | Command | Meaning |
 |---|---|
@@ -20,6 +21,9 @@ the microphone, type into a desktop or install hooks. Packaging is separate:
 | `just test-verbatim`, `just test-delivery` | Recognised wording, raw output and bytes sent to stand-in desktop tools. |
 | `just test-workers`, `just lint-runtime` | Worker lifecycle, error paths, voting shortcuts and selected runtime imports. |
 | `just test-offline` | Repeat file and capture cases with socket creation denied, using fixed model output. |
+| `just test-offline-prepared` | Exercise a real prepared runtime offline (file/capture, real NPU workers, sockets denied). Uses `LULABYE_TEST_CANDIDATE` when set; otherwise `.build/lulabye`. |
+| `just test-delivery-desktop` | Private Sway/foot real typing, clipboard and verbatim replay with the prepared runtime. |
+| `just check-consent` | Verify the consent/coverage audit lists every recorded mandate. |
 | `just check-budgets ALL_LOG LONG_LOG` | Screen already collected paired Accurate capture logs against nine G002/G003 limits. |
 | `just validation-status` | Inspect subsystem churn without rerunning or validating tests. |
 | `just test-enforcement` | Exercise the enforcement logic itself when it changes. |

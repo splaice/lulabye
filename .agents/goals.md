@@ -22,7 +22,7 @@ First scope: after approval, baseline 50–100 representative utterances coverin
 
 ## G002 · Preserve capacity for concurrent workloads
 
-Accurate preview 66 capture replay: 1,182 recordings, including noisy variants. Values are medians; long rows cover ten paired replays of a two-minute fixture. PSS is sampled process-tree proportional set size in decimal MB, excluding some driver allocations. CPU time sums user and kernel time. Lower is better.
+Accurate runtime 66 capture replay: 1,182 recordings, including noisy variants. Values are medians; long rows cover ten paired replays of a two-minute fixture. PSS is sampled process-tree proportional set size in decimal MB, excluding some driver allocations. CPU time sums user and kernel time. Lower is better.
 
 | Metric | Baseline | Limit ≤ | Target ≤ | Aspiration ≤ |
 |---|---:|---:|---:|---:|
@@ -55,7 +55,7 @@ Lose no opening speech. Baseline activation and actual desktop delivery through 
 
 Require zero unintended insertions, deletions, substitutions, interpreted corrections, destination-driven rewrites or command submissions. Require 100% raw-mode preservation and exact intended delivery on successful sessions. Any observed violation blocks release.
 
-Replay synthetic transcripts across recognition → formatting → delivery → receiving application. Cover negation, corrections, hesitation, repetition, reversal, identifiers, numbers, spoken formatting and terminal safety. Run `python -m unittest quality.test_verbatim` as partial coverage. Recheck on relevant changes, investigate every failure and expand tests for new failure classes. Stop once correctness is established.
+Replay synthetic transcripts across recognition → formatting → delivery → receiving application. Cover negation, corrections, hesitation, repetition, reversal, identifiers, numbers, spoken formatting and terminal safety. Destination focus follows [D001](decisions/D001-focused-window-delivery.md): a user changing focus before typing begins does not by itself constitute unintended delivery under this gate, while `P001` and `G004` still protect the wording and integrity of the text. Run `python -m unittest quality.test_verbatim` as partial coverage. Recheck on relevant changes, investigate every failure and expand tests for new failure classes. Stop once correctness is established.
 
 ## G005 · Improve recognition with local context
 

@@ -4,7 +4,7 @@ The [MIT License](LICENSE) applies to original LulaBye code. Third-party materia
 
 ## Binary distribution
 
-The public pacman package uses the same runtime and preparation tools as the release archive. The archive includes the [Blood 0.0.19](https://github.com/anomalyco/blood/releases/tag/v0.0.19) license, third-party notices and Unicode license in `runtime/licenses/`. The build checks ABI layouts against MIT-licensed [Level Zero](https://github.com/oneapi-src/level-zero) and [NPU extension](https://github.com/intel/level-zero-npu-extensions) headers. The headers, system libraries, drivers, SDK, model files, compiled graphs and dictionaries are excluded from the binary download.
+The public pacman package uses the same runtime and preparation tools as the release archive. The archive includes the [Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28) license, third-party notices and Unicode license in `runtime/licenses/`. The build checks ABI layouts against MIT-licensed [Level Zero](https://github.com/oneapi-src/level-zero) and [NPU extension](https://github.com/intel/level-zero-npu-extensions) headers. The headers, system libraries, drivers, SDK, model files, compiled graphs and dictionaries are excluded from the binary download.
 
 ## Local preparation
 

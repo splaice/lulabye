@@ -1,21 +1,45 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
+pkgver=$(packaging/version.sh --pkgver)
+pkgrel=$(packaging/version.sh --pkgrel)
+pkgversion=$(packaging/version.sh --pkgversion)
+tag=$(packaging/version.sh --tag)
+archive=lulabye-$pkgversion-x86_64.tar.gz
+pkg=lulabye-$pkgversion-x86_64.pkg.tar.zst
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p dist/public
 out="$PWD/dist/public"
-cp packaging/arch/public/{PKGBUILD,setup.patch,launch} "$work/"
-archive=lulabye-0.1.0-preview.66-x86_64.tar.gz
-if [[ -f dist/$archive ]]; then cp "dist/$archive" "$work/"; fi
+if [[ ! -f dist/$archive ]]; then
+  echo "Missing dist/$archive; run packaging/github/build.sh first." >&2
+  exit 1
+fi
+cp packaging/arch/public/{launch,setup-user,omarchy-install-dictation-lulabye} "$work/"
+cp "dist/$archive" "$work/"
+archive_sha=$(sha256sum "$work/$archive" | cut -d' ' -f1)
+launch_sha=$(sha256sum "$work/launch" | cut -d' ' -f1)
+setup_sha=$(sha256sum "$work/setup-user" | cut -d' ' -f1)
+install_sha=$(sha256sum "$work/omarchy-install-dictation-lulabye" | cut -d' ' -f1)
+sed -e "s/@PKGVER@/$pkgver/g" \
+    -e "s/@PKGREL@/$pkgrel/g" \
+    -e "s/@PKGVERSION@/$pkgversion/g" \
+    -e "s/@TAG@/$tag/g" \
+    -e "s/@ARCHIVE_SHA@/$archive_sha/g" \
+    -e "s/@LAUNCH_SHA@/$launch_sha/g" \
+    -e "s/@SETUP_SHA@/$setup_sha/g" \
+    -e "s/@INSTALL_SHA@/$install_sha/g" \
+    packaging/arch/public/PKGBUILD > "$work/PKGBUILD"
 cd "$work"
 BUILDDIR="$work" PKGDEST="$work" SRCDEST="$work" makepkg --noconfirm
-pkg=lulabye-preview-0.1.0-66-x86_64.pkg.tar.zst
 # Guard against accidentally selecting a private build with the same filename.
 [[ $(stat -c %s "$pkg") -lt 5000000 ]]
 mkdir check
 bsdtar -xf "$pkg" -C check
-diff -r "src/${archive%.tar.gz}" check/usr/lib/lulabye-preview
-cmp launch check/usr/bin/lulabye-preview
+diff -r --exclude=licenses "src/${archive%.tar.gz}/runtime" check/usr/lib/lulabye/runtime
+diff -r "src/${archive%.tar.gz}/tools" check/usr/lib/lulabye/tools
+cmp launch check/usr/bin/lulabye
+cmp setup-user check/usr/share/lulabye/setup-user
+cmp omarchy-install-dictation-lulabye check/usr/bin/omarchy-install-dictation-lulabye
 sha256sum "$pkg" > "$pkg.sha256"
 cp "$pkg" "$pkg.sha256" "$out/"

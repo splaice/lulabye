@@ -1,0 +1,431 @@
+namespace lulabye
+
+struct ElectraChunk {
+    texts: Vec<str>
+    scores: Vec<f64>
+}
+
+struct Encoding {
+    ids: [i32; 48]
+    ends: Vec<u64>
+}
+
+struct Vocab {
+    ids: Map<str, u64>
+}
+
+fn vocab_from_lines(lines: [str]) -> Vocab {
+    let ids: Map<str, u64> = Map.new()
+    for i in 0..lines.len() {
+        ids.insert(lines[i].clone(), i)
+    }
+    Vocab { ids: ids }
+}
+
+fn packet_lines(payload: str) -> Vec<str> {
+    let lines: Vec<str> = []
+    let start: u64 = 0
+    let i: u64 = 0
+    while i < payload.len() {
+        if payload.byte(i) == 10 {
+            let end = if i > start && payload.byte(i - 1) == 13 { i - 1 } else { i }
+            lines.push(payload[start..end].clone())
+            start = i + 1
+        }
+        i = i + 1
+    }
+    if start < payload.len() {
+        let end = if payload.byte(payload.len() - 1) == 13 { payload.len() - 1 } else { payload.len() }
+        if end > start { lines.push(payload[start..end].clone()) }
+    }
+    lines
+}
+
+fn parse_packet(payload: str) -> Option<Vec<ElectraChunk>> {
+    let lines = packet_lines(payload)
+    if lines.len() < 2 { return .None }
+    let chunks: Vec<ElectraChunk> = []
+    for i in 0..lines.len() - 1 {
+        let line = lines[i]
+        let bar = line.find("|") catch { NotFound { .. } => { return .None } }
+        let score = line[0..bar]
+        let text = line[bar + 1..line.len()].trim()
+        if score == "CHUNK" {
+            let texts: Vec<str> = [text.clone()]
+            let scores: Vec<f64> = [0.0]
+            chunks.push(ElectraChunk { texts: texts, scores: scores })
+        } else {
+            if chunks.len() == 0 || score.len() != 14 { return .None }
+            let value: u64 = 0
+            for k in 0..14 {
+                let b = score.byte(k)
+                if b < 48 || b > 57 { return .None }
+                value = value * 10 + (b - 48).to_u64()
+            }
+            let gain = value.to_f64() / 10000000000.0 - 1000.0
+            let ci = chunks.len() - 1
+            let existing: i64 = -1
+            for j in 0..chunks[ci].texts.len() {
+                if chunks[ci].texts[j] == text { existing = j.to_i64(); break }
+            }
+            if existing >= 0 {
+                let at = existing.to_u64()
+                if gain > chunks[ci].scores[at] { chunks[ci].scores.items.set(at, gain) }
+            } else {
+                chunks[ci].texts.push(text.clone())
+                chunks[ci].scores.push(gain)
+            }
+        }
+    }
+    if chunks.len() == 0 { return .None }
+    let baseline_parts: Vec<str> = []
+    for chunk in chunks {
+        let best: u64 = 0
+        for j in 1..chunk.texts.len() {
+            if chunk.scores[j] > chunk.scores[best] { best = j }
+        }
+        baseline_parts.push(chunk.texts[best].clone())
+    }
+    if join_space(baseline_parts) != lines[lines.len() - 1].trim() { return .None }
+    .Some(chunks)
+}
+
+fn is_enc_alnum(b: u8) -> bool {
+    (b >= 97 && b <= 122) || (b >= 48 && b <= 57)
+}
+
+fn encode_tokenize(word: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let i: u64 = 0
+    while i < word.len() {
+        let b = word.byte(i)
+        if is_enc_alnum(b) {
+            let start = i
+            while i < word.len() {
+                let c = word.byte(i)
+                if (c >= 65 && c <= 90) || is_enc_alnum(c) { i = i + 1 } else { break }
+            }
+            let lowered = lower_ascii_str(word[start..i])
+            out.push(lowered)
+        } else {
+            let width: u64 = if b < 128 { 1 } else if (b & 0xe0) == 0xc0 { 2 } else if (b & 0xf0) == 0xe0 { 3 } else if (b & 0xf8) == 0xf0 { 4 } else { 1 }
+            if b < 128 && is_ascii_space(b) {
+                i = i + 1
+                continue
+            }
+            let end = if i + width <= word.len() { i + width } else { i + 1 }
+            out.push(lower_ascii_str(word[i..end]))
+            i = end
+        }
+    }
+    out
+}
+
+fn vocab_lookup(v: Vocab, key: str) -> Option<u64> {
+    v.ids.lookup(key)
+}
+
+fn pieces_for(v: Vocab, word: str) -> Vec<u64> {
+    let ids: Vec<u64> = []
+    for token in encode_tokenize(word) {
+        let start: u64 = 0
+        let part: Vec<u64> = []
+        while start < token.len() {
+            let found = false
+            let end = token.len()
+            while end > start {
+                let prefix = if start > 0 { "##" } else { "" }
+                let key = if prefix == "" { token[start..end].clone() } else { std.text.concat(prefix, token[start..end]) }
+                if vocab_lookup(v, key) is .Some(id) {
+                    part.push(id)
+                    start = end
+                    found = true
+                    break
+                }
+                end = end - 1
+            }
+            if !found {
+                part.clear()
+                part.push(100)
+                break
+            }
+        }
+        for id in part { ids.push(id) }
+    }
+    ids
+}
+
+fn encode(v: Vocab, text: str) -> Option<Encoding> {
+    let words_list = split_whitespace(text)
+    let ids: Vec<i32> = [101]
+    let ends: Vec<u64> = []
+    for word in words_list {
+        for id in pieces_for(v, word) {
+            ids.push(id.to_i32())
+        }
+        ends.push(ids.len())
+    }
+    if ids.len() > 47 { return .None }
+    let fixed: [i32; 48] = [0; 48]
+    for i in 0..ids.len() { fixed[i] = ids[i] }
+    fixed[ids.len()] = 102
+    .Some(Encoding { ids: fixed, ends: ends })
+}
+
+fn alternatives(chunks: [ElectraChunk], v: Vocab) -> Vec<str> {
+    let texts: Vec<str> = []
+    let seen = Set.new<str>()
+    for chunk in chunks {
+        if chunk.texts.len() > 1 {
+            let valid = true
+            for t in chunk.texts {
+                if encode(v, t) is .None { valid = false }
+            }
+            if valid {
+                for t in chunk.texts {
+                    if !seen.contains(t) {
+                        seen.insert(t.clone())
+                        texts.push(t.clone())
+                    }
+                }
+            }
+        }
+    }
+    texts
+}
+
+fn sequence_opcodes(old: [str], new: [str]) -> Vec<(u64, u64, u64, u64, u64)> {
+    // difflib-style recursive matching blocks; tag 0 equal, 1 replace, 2 delete, 3 insert.
+    let queue: Vec<(u64, u64, u64, u64)> = [(0, old.len(), 0, new.len())]
+    let blocks: Vec<(u64, u64, u64)> = []
+    while queue.len() > 0 {
+        let q = queue[queue.len() - 1]
+        queue.pop() catch { NotFound { .. } => { break } }
+        let alo = q.0
+        let ahi = q.1
+        let blo = q.2
+        let bhi = q.3
+        let besti = alo
+        let bestj = blo
+        let bestsize: u64 = 0
+        let i = alo
+        while i < ahi {
+            let j = blo
+            while j < bhi {
+                if old[i] == new[j] {
+                    let k: u64 = 1
+                    while i + k < ahi && j + k < bhi && old[i + k] == new[j + k] { k = k + 1 }
+                    if k > bestsize {
+                        besti = i
+                        bestj = j
+                        bestsize = k
+                    }
+                }
+                j = j + 1
+            }
+            i = i + 1
+        }
+        if bestsize > 0 {
+            blocks.push((besti, bestj, bestsize))
+            if alo < besti && blo < bestj {
+                queue.push((alo, besti, blo, bestj))
+            }
+            if besti + bestsize < ahi && bestj + bestsize < bhi {
+                queue.push((besti + bestsize, ahi, bestj + bestsize, bhi))
+            }
+        }
+    }
+    blocks.push((old.len(), new.len(), 0))
+    blocks.sort()
+    let ops: Vec<(u64, u64, u64, u64, u64)> = []
+    let i: u64 = 0
+    let j: u64 = 0
+    for b in blocks {
+        let ai = b.0
+        let bj = b.1
+        let size = b.2
+        if i < ai && j < bj {
+            ops.push((1, i, ai, j, bj))
+        } else if i < ai {
+            ops.push((2, i, ai, j, bj))
+        } else if j < bj {
+            ops.push((3, i, ai, j, bj))
+        }
+        i = ai + size
+        j = bj + size
+        if size > 0 { ops.push((0, ai, i, bj, j)) }
+    }
+    ops
+}
+
+fn split_whitespace(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let i: u64 = 0
+    while i < text.len() {
+        while i < text.len() && is_ascii_space(text.byte(i)) { i = i + 1 }
+        let start = i
+        while i < text.len() && !is_ascii_space(text.byte(i)) { i = i + 1 }
+        if i > start { out.push(text[start..i].clone()) }
+    }
+    out
+}
+
+fn phrase_words(phrase: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for w in split_whitespace(phrase) { out.push(lower_ascii_str(w)) }
+    out
+}
+
+fn seq_equal(a: [str], b: [str]) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() { if a[i] != b[i] { return false } }
+    true
+}
+
+fn in_phrase_set(set: [Vec<str>], folded: [str]) -> bool {
+    for p in set { if seq_equal(p, folded) { return true } }
+    false
+}
+
+fn is_negation(word: str) -> bool {
+    let w = lower_ascii_str(word)
+    for neg in ["not", "no", "never", "none", "nothing", "cannot", "can't", "don't",
+                "doesn't", "didn't", "won't", "isn't", "aren't", "wasn't", "weren't"] {
+        if w == neg { return true }
+    }
+    false
+}
+
+fn context_allowed(original: str, candidate: str, phrases: [str]) -> bool {
+    let ow = words(original)
+    let cw = words(candidate)
+    if seq_equal(ow, cw) { return true }
+    let old = split_whitespace(original)
+    let new = split_whitespace(candidate)
+    let phrase_set: Vec<Vec<str>> = []
+    let terms = Set.new<str>()
+    for phrase in phrases {
+        let p = phrase_words(phrase)
+        if p.len() > 0 {
+            if !in_phrase_set(phrase_set, p) { phrase_set.push(p.clone()) }
+            for w in p { if !terms.contains(w) { terms.insert(w.clone()) } }
+        }
+    }
+    for op in sequence_opcodes(old, new) {
+        if op.0 == 0 { continue }
+        let new_seg = new[op.3..op.4]
+        if new_seg.len() == 0 { return false }
+        let folded: Vec<str> = []
+        for w in new_seg { folded.push(lower_ascii_str(w)) }
+        let allowed = in_phrase_set(phrase_set, folded) ||
+            (new_seg.len() == 1 && terms.contains(folded[0]))
+        if allowed {
+            for w in old[op.1..op.2] {
+                if is_negation(w) { return false }
+            }
+            continue
+        }
+        return false
+    }
+    true
+}
+
+fn context_bonus(text: str, phrases: [str]) -> f64 {
+    let tokens = words(text)
+    let total: f64 = 0.0
+    for phrase in phrases {
+        let needle = words(phrase)
+        if needle.len() == 0 || needle.len() > tokens.len() { continue }
+        let count: u64 = 0
+        for i in 0..tokens.len() - needle.len() + 1 {
+            let same = true
+            for j in 0..needle.len() {
+                if tokens[i + j] != needle[j] { same = false; break }
+            }
+            if same { count = count + 1 }
+        }
+        total = total + 1.3 * needle.len().to_f64() * count.to_f64()
+    }
+    total
+}
+
+fn select_one(chunk: ElectraChunk, phrases: [str], neural: Map<str, f64>) -> str {
+    let baseline: u64 = 0
+    for i in 1..chunk.texts.len() {
+        if chunk.scores[i] > chunk.scores[baseline] { baseline = i }
+    }
+    if phrases.len() == 0 {
+        let all_have = true
+        for t in chunk.texts {
+            if neural.lookup(t) is .None { all_have = false; break }
+        }
+        if !all_have { return chunk.texts[baseline].clone() }
+        let best: u64 = 0
+        let best_value = chunk.scores[0] + 0.4 * (neural.lookup(chunk.texts[0]) ?? 0.0)
+        for i in 1..chunk.texts.len() {
+            let value = chunk.scores[i] + 0.4 * (neural.lookup(chunk.texts[i]) ?? 0.0)
+            if value > best_value {
+                best = i
+                best_value = value
+            }
+        }
+        return chunk.texts[best].clone()
+    }
+    let allowed: Vec<u64> = []
+    let base_text = chunk.texts[baseline]
+    for i in 0..chunk.texts.len() {
+        if context_allowed(base_text, chunk.texts[i], phrases) { allowed.push(i) }
+    }
+    if allowed.len() == 0 { return base_text.clone() }
+    let all_have = true
+    for i in allowed {
+        if neural.lookup(chunk.texts[i]) is .None { all_have = false; break }
+    }
+    let best_idx = allowed[0]
+    let best_value = if all_have {
+        chunk.scores[best_idx] + 0.4 * (neural.lookup(chunk.texts[best_idx]) ?? 0.0) +
+            context_bonus(chunk.texts[best_idx], phrases)
+    } else {
+        chunk.scores[best_idx] + context_bonus(chunk.texts[best_idx], phrases)
+    }
+    let best_value_mut = best_value
+    for k in 1..allowed.len() {
+        let i = allowed[k]
+        let value = if all_have {
+            chunk.scores[i] + 0.4 * (neural.lookup(chunk.texts[i]) ?? 0.0) +
+                context_bonus(chunk.texts[i], phrases)
+        } else {
+            chunk.scores[i] + context_bonus(chunk.texts[i], phrases)
+        }
+        if value > best_value_mut {
+            best_idx = i
+            best_value_mut = value
+        }
+    }
+    chunk.texts[best_idx].clone()
+}
+
+pub fn select_chunks(chunks: [ElectraChunk], phrases: [str], neural: Map<str, f64>) -> str {
+    let parts: Vec<str> = []
+    for chunk in chunks {
+        parts.push(select_one(chunk, phrases, neural))
+    }
+    join_space(parts)
+}
+
+pub fn neural_score(encoding: Encoding, logits: [f32; 48]) -> Option<f64> {
+    for i in 0..48 {
+        if !std.f32.is_finite(logits[i]) { return .None }
+    }
+    let total: f64 = 0.0
+    let start: u64 = 1
+    for end in encoding.ends {
+        if end <= start || end > 48 { return .None }
+        let n = end - start
+        let sum: f64 = 0.0
+        for k in start..end { sum = sum + logits[k].to_f64() }
+        total = total + sum / n.to_f64()
+        start = end
+    }
+    .Some(-total)
+}

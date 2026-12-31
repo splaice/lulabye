@@ -1,0 +1,197 @@
+namespace lulabye
+
+fn word_byte(b: u8) -> bool {
+    b >= 128 || (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57)
+}
+
+fn ascii_lower(b: u8) -> u8 {
+    if b >= 65 && b <= 90 { b + 32 } else { b }
+}
+
+fn unicode_separator(cp: u32) -> bool {
+    (cp >= 0x2000 && cp <= 0x206f) || (cp >= 0x3000 && cp <= 0x303f) ||
+        (cp >= 0xff00 && cp <= 0xff0f) || cp == 0x00a0 || cp == 0x00ab || cp == 0x00bb
+}
+
+// Default English word normalization compatible with the Python runtime for
+// ASCII text, common UTF-8 letters and punctuation.
+pub fn words(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let current: Vec<u8> = []
+    let i: u64 = 0
+    while i < s.len() {
+        let b = s.byte(i)
+        if b < 128 {
+            if b == 39 {
+                i = i + 1
+                continue
+            }
+            if word_byte(b) {
+                current.push(ascii_lower(b))
+            } else if current.len() > 0 {
+                let word = std.text.from_utf8(current) catch { std.Malformed { .. } => return out }
+                if word.len() > 0 { out.push(word) }
+                current.clear()
+            }
+            i = i + 1
+            continue
+        }
+        let width: u64 = if (b & 0xe0) == 0xc0 { 2 } else if (b & 0xf0) == 0xe0 { 3 } else if (b & 0xf8) == 0xf0 { 4 } else { 1 }
+        let cp: u32 = if width == 2 && i + 1 < s.len() {
+            (b - 0xc0).to_u32() * 64 + (s.byte(i + 1) - 0x80).to_u32()
+        } else if width == 3 && i + 2 < s.len() {
+            (b - 0xe0).to_u32() * 4096 + (s.byte(i + 1) - 0x80).to_u32() * 64 + (s.byte(i + 2) - 0x80).to_u32()
+        } else if width == 4 && i + 3 < s.len() {
+            (b - 0xf0).to_u32() * 262144 + (s.byte(i + 1) - 0x80).to_u32() * 4096 + (s.byte(i + 2) - 0x80).to_u32() * 64 + (s.byte(i + 3) - 0x80).to_u32()
+        } else { b.to_u32() }
+        if cp == 0x2019 {
+            i = i + width
+            continue
+        }
+        if unicode_separator(cp) {
+            if current.len() > 0 {
+                let word = std.text.from_utf8(current) catch { std.Malformed { .. } => return out }
+                if word.len() > 0 { out.push(word) }
+                current.clear()
+            }
+        } else {
+            for k in 0..width { current.push(s.byte(i + k)) }
+        }
+        i = i + width
+    }
+    if current.len() > 0 {
+        let word = std.text.from_utf8(current) catch { std.Malformed { .. } => return out }
+        if word.len() > 0 { out.push(word) }
+    }
+    out
+}
+
+fn words_equal(a: [str], b: [str]) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() {
+        if a[i] != b[i] { return false }
+    }
+    true
+}
+
+fn slot_prepend(mut slot: Vec<str>, word: str) {
+    let old = std.mem.take(mut slot)
+    slot.clear()
+    slot.push(word.clone())
+    for w in old { slot.push(w.clone()) }
+}
+
+fn band(primary: [str], other: [str], radius: u64) -> Vec<Vec<u8>> {
+    let n = primary.len()
+    let m = other.len()
+    let width = 2 * radius + 3
+    let inf = n + m + 1
+    let previous: Vec<u64> = Vec.with_capacity(width)
+    for _ in 0..width { previous.push(inf) }
+    let limit = if m < radius { m } else { radius }
+    for j in 0..=limit {
+        previous[j + radius + 1] = j
+    }
+    let trace: Vec<Vec<u8>> = Vec.with_capacity(n)
+    let i: u64 = 1
+    while i <= n {
+        let row: Vec<u64> = Vec.with_capacity(width)
+        for _ in 0..width { row.push(inf) }
+        let moves: Vec<u8> = Vec.with_capacity(width)
+        for _ in 0..width { moves.push(0) }
+        if i <= radius {
+            row[radius + 1 - i] = i
+        }
+        let jstart = if i > radius { i - radius } else { 1 }
+        let jend = if i + radius < m { i + radius } else { m }
+        let mut_j = jstart
+        while mut_j <= jend {
+            let k = mut_j + radius + 1 - i
+            let a = primary[i - 1]
+            let b = other[mut_j - 1]
+            let best = previous[k] + (if a != b { 1 } else { 0 })
+            if previous[k + 1] + 1 < best {
+                best = previous[k + 1] + 1
+                moves[k] = 1
+            }
+            if row[k - 1] + 1 < best {
+                best = row[k - 1] + 1
+                moves[k] = 2
+            }
+            row[k] = best
+            mut_j = mut_j + 1
+        }
+        trace.push(moves)
+        for k in 0..width { previous[k] = row[k] }
+        i = i + 1
+    }
+    if n > m + radius + 1 { return Vec.new<Vec<u8>>() }
+    let index = m + radius + 1 - n
+    if index < width && previous[index] <= radius {
+        return trace
+    }
+    Vec.new<Vec<u8>>()
+}
+
+pub fn align(primary: [str], other: [str]) -> Vec<Vec<str>> {
+    let slots: Vec<Vec<str>> = Vec.with_capacity(2 * primary.len() + 1)
+    for _ in 0..(2 * primary.len() + 1) { slots.push(Vec.new<str>()) }
+    let i_mut = primary.len()
+    let j_mut = other.len()
+    while i_mut > 0 && j_mut > 0 && primary[i_mut - 1] == other[j_mut - 1] {
+        slots[2 * i_mut - 1].push(other[j_mut - 1].clone())
+        i_mut = i_mut - 1
+        j_mut = j_mut - 1
+    }
+    if i_mut == 0 || j_mut == 0 {
+        for k in 0..j_mut { slots[0].push(other[k].clone()) }
+        return slots
+    }
+    let radius_start = if i_mut > j_mut {
+        if i_mut - j_mut > 8 { i_mut - j_mut } else { 8 }
+    } else {
+        if j_mut - i_mut > 8 { j_mut - i_mut } else { 8 }
+    }
+    let radius_max = if i_mut > j_mut { i_mut } else { j_mut }
+    let radius = if radius_start < radius_max { radius_start } else { radius_max }
+    let chosen_radius = radius
+    let trace = band(primary[0..i_mut], other[0..j_mut], chosen_radius)
+    while trace.len() == 0 && chosen_radius < radius_max {
+        let doubled = chosen_radius * 2
+        chosen_radius = if doubled < radius_max { doubled } else { radius_max }
+        trace = band(primary[0..i_mut], other[0..j_mut], chosen_radius)
+    }
+    if trace.len() == 0 { return slots }
+    while i_mut > 0 && j_mut > 0 {
+        if j_mut + chosen_radius + 1 < i_mut { return slots }
+        let k = j_mut + chosen_radius + 1 - i_mut
+        let step = trace[i_mut - 1][k]
+        if step == 0 {
+            slots[2 * i_mut - 1].push(other[j_mut - 1].clone())
+            i_mut = i_mut - 1
+            j_mut = j_mut - 1
+        } else if step == 1 {
+            i_mut = i_mut - 1
+        } else {
+            slot_prepend(mut slots[2 * i_mut], other[j_mut - 1].clone())
+            j_mut = j_mut - 1
+        }
+    }
+    for k in 0..j_mut { slots[0].push(other[k].clone()) }
+    slots
+}
+
+pub fn vote(primary: [str], first: [str], second: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    let a = align(primary, first)
+    let b = align(primary, second)
+    let count = if a.len() < b.len() { a.len() } else { b.len() }
+    for i in 0..count {
+        if words_equal(a[i], b[i]) {
+            for w in a[i] { out.push(w.clone()) }
+        } else if i % 2 == 1 {
+            out.push(primary[i / 2].clone())
+        }
+    }
+    out
+}

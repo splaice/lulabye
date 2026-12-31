@@ -1,4 +1,4 @@
-"""Alternate two local preview builds on the same public WAVs. No desktop access."""
+"""Alternate two local runtime builds on the same public WAVs. No desktop access."""
 
 import argparse
 from array import array
@@ -139,6 +139,8 @@ def main():
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--manifest", choices=["holdout", "validation", "fresh", "long", "all"])
     parser.add_argument("--log", type=Path, required=True)
+    parser.add_argument("--offset", type=int, default=0)
+    parser.add_argument("--limit", type=int, default=0)
     args = parser.parse_args()
     if args.manifest == "long":
         files = [base / "long.wav"]
@@ -154,6 +156,10 @@ def main():
         files = [fixture(row) for row in json.loads(name.read_text())]
     else:
         files = list(public_files())
+    if args.offset:
+        files = files[args.offset :]
+    if args.limit:
+        files = files[: args.limit]
     results = [[], []]
     with tempfile.TemporaryDirectory() as tmp, args.log.open("x", buffering=1) as log:
         apps = [args.before.resolve(), args.after.resolve()]
@@ -165,7 +171,7 @@ def main():
                     samples = pcm(path)
                     for app in apps:
                         (app.parent / "samples").write_bytes(samples)
-                first = (idx + rep) % 2
+                first = (idx + args.offset + rep) % 2
                 for i in (first, 1 - first):
                     result = measure(apps[i], path, args.mode, args.replay)
                     log.write(json.dumps(dict(build=i, **result)) + "\n")

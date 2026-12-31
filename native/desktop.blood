@@ -1,6 +1,10 @@
 namespace lulabye
 
 // Linux x86-64. The only commands that receive text read it on stdin.
+extern service Sink {
+    fn write(fd: i32, @ptr data: [f32], bytes: u64) -> i64 = "write"
+}
+
 extern service Desktop {
     fn pid() -> i32 = "getpid"
     fn nonblock(fd: i32, cmd: i32, flags: i32) -> i32 = "fcntl"
@@ -100,7 +104,7 @@ fn reap(pid: i32) needs { Desktop } {
     let _ = Desktop.wait(pid,0,0)
 }
 
-fn capture(root: str, hold: bool, stop: std.ffi.CStr, held: std.ffi.CStr, mut audio: [f32]) -> u64 needs { Files, Desktop, std.sys.Env, std.mem.Arena, std.sys.Clock } {
+fn capture(root: str, hold: bool, stop: std.ffi.CStr, held: std.ffi.CStr, sink: i32, mut audio: [f32]) -> u64 needs { Files, Desktop, Sink, std.sys.Env, std.mem.Arena, std.sys.Clock } {
     let fd = Desktop.buffer(c"lulabye",1)
     if fd < 0 { return 0 }
     defer { Files.close(fd) }
@@ -118,6 +122,9 @@ fn capture(root: str, hold: bool, stop: std.ffi.CStr, held: std.ffi.CStr, mut au
     let start = std.sys.Clock.now()
     let last: i64 = 0
     let next_meter = start
+    let last_sink: u64 = 0
+    let next_sink = start
+    let pcm_sink: [f32;6400] = [0.0;6400]
     while true {
         if Desktop.wait(pid,0,1) == pid { return 0 }
         let now = std.sys.Clock.now()
@@ -125,11 +132,42 @@ fn capture(root: str, hold: bool, stop: std.ffi.CStr, held: std.ffi.CStr, mut au
             last = meter(fd,channel,last)
             next_meter = now+20000000
         }
+        if sink >= 0 && now >= next_sink {
+            let pending_bytes = Files.seek(fd,0,2)
+            if pending_bytes > 0 && pending_bytes.to_u64() > last_sink {
+                let pending = pending_bytes.to_u64() - last_sink
+                let cap = if pending > 25600 { 25600 } else { pending }
+                let take = cap - cap%4
+                if take > 0 {
+                    let got = Desktop.read(fd,mut pcm_sink,take,last_sink)
+                    if got > 0 {
+                        if Sink.write(sink,pcm_sink,got.to_u64()) != got { return 0 }
+                        last_sink = last_sink + got.to_u64()
+                    }
+                }
+            }
+            next_sink = now+20000000
+        }
         if Files.access(stop,0) == 0 || (hold && Files.access(held,0) != 0) ||
             now-start >= 120000000000 { break }
         Desktop.sleep(4000)
     }
     reap(pid)
+    if sink >= 0 {
+        let pending_bytes = Files.seek(fd,0,2)
+        if pending_bytes < 4 || pending_bytes%4 != 0 { return 0 }
+        while last_sink + 4 <= pending_bytes.to_u64() {
+            let pending = pending_bytes.to_u64() - last_sink
+            let cap = if pending > 25600 { 25600 } else { pending }
+            let take = cap - cap%4
+            let got = Desktop.read(fd,mut pcm_sink,take,last_sink)
+            if got <= 0 || Sink.write(sink,pcm_sink,got.to_u64()) != got { return 0 }
+            last_sink = last_sink + got.to_u64()
+        }
+        let n = pending_bytes.to_u64()/4
+        if n > audio.len() { return 0 }
+        return n
+    }
     let bytes = Files.seek(fd,0,2)
     if bytes < 4 || bytes%4 != 0 { return 0 }
     let n = if bytes.to_u64()/4 > audio.len() { audio.len() } else { bytes.to_u64()/4 }
@@ -137,7 +175,7 @@ fn capture(root: str, hold: bool, stop: std.ffi.CStr, held: std.ffi.CStr, mut au
     n
 }
 
-fn record(root: str,mode: u64,adapter: bool,mut audio: [f32]) -> u64 needs { Files, Desktop, std.sys.Env, std.mem.Arena, std.sys.Clock } {
+fn record_impl(root: str,mode: u64,adapter: bool,sink: i32,mut audio: [f32]) -> u64 needs { Files, Desktop, Sink, std.sys.Env, std.mem.Arena, std.sys.Clock } {
     let dir = env("XDG_RUNTIME_DIR")
     if dir == "" { return 0 }
     let held = path_c(std.path.join(dir,"lulabye.held"))
@@ -169,7 +207,15 @@ fn record(root: str,mode: u64,adapter: bool,mut audio: [f32]) -> u64 needs { Fil
         if nullfd > 2 { Files.close(nullfd) }
     }
     defer { Desktop.remove(stop) }
-    capture(root,mode == 2,stop,held,mut audio)
+    capture(root,mode == 2,stop,held,sink,mut audio)
+}
+
+fn record(root: str,mode: u64,adapter: bool,mut audio: [f32]) -> u64 needs { Files, Desktop, Sink, std.sys.Env, std.mem.Arena, std.sys.Clock } {
+    record_impl(root,mode,adapter,-1,mut audio)
+}
+
+fn record_stream(root: str,mode: u64,adapter: bool,sink: i32,mut audio: [f32]) -> u64 needs { Files, Desktop, Sink, std.sys.Env, std.mem.Arena, std.sys.Clock } {
+    record_impl(root,mode,adapter,sink,mut audio)
 }
 pub fn safe_text(text: [u8]) -> u64 {
     if text.len() == 0 || !valid_utf8(text) { return 0 }

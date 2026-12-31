@@ -1,7 +1,7 @@
 namespace lulabye
 
 fn decode_file(root: str, recorded: u64, mut audio: [f32], mut result: [u8]) -> u64 needs { Files, AudioFile, std.mem.Arena, std.sys.Env, std.sys.Clock, std.os.Libc, Libm, Inference } {
-    let fd = Files.open(path_c(std.path.join(root,"ctc/NPU.blob")),524288,0)
+    let fd = Files.open(path_c(model_asset(root,"ctc/NPU.blob")),524288,0)
     if fd < 0 { return 0 }
     defer { Files.close(fd) }
     let size = Files.seek(fd,0,2)
@@ -10,6 +10,6 @@ fn decode_file(root: str, recorded: u64, mut audio: [f32], mut result: [u8]) -> 
     let blob = Files.map(0,size.to_u64(),1,1,fd,0)
     if blob == std.u64.MAX || blob == 0 { return 0 }
     defer { Files.unmap(blob,size.to_u64()) }
-    let tokens = read_file(std.path.join(root,"ctc/tokens.txt"),131072)
+    let tokens = read_file(model_asset(root,"ctc/tokens.txt"),131072)
     transcribe(blob,size.to_u64(),tokens,recorded,mut audio,mut result)
 }

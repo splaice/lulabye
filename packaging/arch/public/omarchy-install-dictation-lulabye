@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if (( EUID == 0 )); then
+  echo 'Run lulabye setup as your desktop user.' >&2
+  exit 1
+fi
+self=$(readlink -f "$0")
+prefix=$(cd "$(dirname "$self")/.." && pwd -P)
+"$prefix/share/lulabye/setup-user" "$@"
+omarchy dictation use lulabye
+if command -v hyprctl >/dev/null; then hyprctl reload >/dev/null 2>&1 || true; fi
+echo 'LulaBye is ready. Hold Right Alt or toggle with Alt+Space.'

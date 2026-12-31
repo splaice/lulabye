@@ -4,7 +4,7 @@ fn cache_mapping() -> i32 { 1 }
 
 pub fn main() -> u8 {
     provide { std.Unsafe } {
-        provide { std.sys.Host, std.os.Libc, std.mem.Arena, Files, AudioFile, Desktop, Libm, Inference } {
+        provide { std.sys.Host, std.os.Libc, std.mem.Arena, Files, AudioFile, Desktop, Sink, Libm, Inference } {
             Files.mallopt(-8,2)
             report(run())
         }

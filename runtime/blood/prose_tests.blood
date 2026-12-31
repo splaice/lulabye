@@ -1,0 +1,40 @@
+namespace lulabye
+
+test "tokens preserve decorations and raw rendering" {
+    let t = tokens("Check foo-bar $1,200 N.P.U. café C++ and \"go now\".")
+    assert t.len() == 13
+    assert render_raw(t) == "Check foo-bar $1,200 N.P.U. café C++ and \"go now\"."
+}
+
+test "tokens preserve ellipsis abbreviations and duplicates" {
+    assert render_raw(tokens("I think so...")) == "I think so..."
+    assert render_raw(tokens("Use e.g. the API. Then stop.")) == "Use e.g. the API. Then stop."
+    assert render_raw(tokens("hello,, world..")) == "hello, world."
+}
+
+test "restore votes and preserves punctuation" {
+    let r = restore_three("We'll meet Lou, today.", "We'll meet Sue today.", "well meet sue today")
+    assert render_raw(r) == "We'll meet Sue, today."
+    let r2 = restore_three("Are we ready", "Are we ready?", "are we ready")
+    assert render_raw(r2) == "Are we ready?"
+    let r3 = restore_three("We're very late.", "We're late.", "were late")
+    assert render_raw(r3) == "We're late."
+}
+
+test "restore fast anchor and agreement paths" {
+    let r = restore_three("Take three.", "Take two.", "take four")
+    assert render_raw(r) == "Take three."
+    let d = restore_two("Are we ready", "are we ready?")
+    assert render_raw(d) == "Are we ready?"
+}
+
+test "faithful default punctuation and case" {
+    assert faithful("can you say new paragraph and then make that four") == "Can you say new paragraph and then make that four?"
+    assert faithful("iPhone is ready") == "iPhone is ready."
+    assert faithful("I think so...") == "I think so..."
+    assert faithful("Wait... what happened?") == "Wait... what happened?"
+    assert faithful("Use e.g. the API. Then stop.") == "Use e.g. the API. Then stop."
+    assert faithful("hello,, world..") == "Hello, world."
+    assert faithful("wait?? stop.. now") == "Wait? Stop. Now."
+    assert faithful("C++") == "C++"
+}

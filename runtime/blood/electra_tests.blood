@@ -1,0 +1,54 @@
+namespace lulabye
+
+fn score_map(pairs: [(str, f64)]) -> Map<str, f64> {
+    let m: Map<str, f64> = Map.new()
+    for p in pairs { m.insert(p.0.clone(), p.1) }
+    m
+}
+
+test "electra packet parser rejects malformed and preserves order" {
+    assert parse_packet("").is_none()
+    assert parse_packet("CHUNK|go\nincomplete").is_none()
+    assert parse_packet("not-a-packet").is_none()
+    let ok = parse_packet("CHUNK|go\nCHUNK|now\ngo now")
+    assert ok.is_some()
+    let cs = ok ?? []
+    assert cs.len() == 2 && cs[0].texts[0] == "go" && cs[1].texts[0] == "now"
+    let scored = parse_packet("CHUNK|one\n09999000000000|two\none")
+    let s = scored ?? []
+    assert s.len() == 1 && s[0].texts.len() == 2
+    assert s[0].scores[0] == 0.0 && std.f64.abs(s[0].scores[1] + 0.1) < 1e-9
+}
+
+test "electra context guard allows phrases and rejects negation deletion" {
+    let phrases = ["GitHub"]
+    assert context_allowed("push to get hub", "push to github", phrases)
+    assert !context_allowed("push to get hub", "push to github", ["GitLab"])
+    assert !context_allowed("do not push to get hub", "do push to github", phrases)
+    assert context_allowed("do not push to get hub", "do not push to github", phrases)
+    assert context_bonus("push to github now", ["GitHub"]) == 1.3
+}
+
+test "electra selection honors context and neural scores" {
+    let texts: Vec<str> = ["push to get hub now", "push to github now"]
+    let scores: Vec<f64> = [0.5, 0.2]
+    let chunk = ElectraChunk { texts: texts, scores: scores }
+    let chunks: Vec<ElectraChunk> = [chunk]
+    let neural = score_map([("push to get hub now", 0.0), ("push to github now", 0.0)])
+    assert select_chunks(chunks, [], neural.clone()) == "push to get hub now"
+    assert select_chunks(chunks, ["GitHub"], neural.clone()) == "push to github now"
+    assert select_chunks(chunks, ["GitLab"], neural.clone()) == "push to get hub now"
+    let text2: Vec<str> = ["do not push to get hub", "do push to github"]
+    let scores2: Vec<f64> = [0.5, 0.2]
+    let chunks2: Vec<ElectraChunk> = [ElectraChunk { texts: text2, scores: scores2 }]
+    let neural2 = score_map([("do not push to get hub", 0.0), ("do push to github", 0.0)])
+    assert select_chunks(chunks2, ["GitHub"], neural2) == "do not push to get hub"
+}
+
+test "electra neural score matches python reduction" {
+    let e = Encoding { ids: [0;48], ends: [3] }
+    let logits: [f32;48] = [0.0;48]
+    logits[1] = 3.0
+    logits[2] = -1.0
+    assert neural_score(e, logits) == .Some(-1.0)
+}

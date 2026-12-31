@@ -1,6 +1,6 @@
 # LulaBye Blood implementation
 
-These are historical development milestones. For current behavior see [the Blood preview](README.md).
+These are historical development milestones. For current behavior see [the Blood runtime](README.md).
 
 ## Invariants
 

@@ -1,4 +1,4 @@
-"""Run from repository root with PYTHONPATH=preview. Saved public outputs only."""
+"""Run from repository root with PYTHONPATH=runtime. Saved public outputs only."""
 
 import json
 import tomllib
@@ -44,7 +44,7 @@ def identity(row):
 
 
 def main():
-    config = tomllib.loads(Path("preview/vocabulary.toml").read_text())
+    config = tomllib.loads(Path("runtime/vocabulary.toml").read_text())
     cloud = read("cloud")
     refs = Path(__file__).with_suffix(".txt").read_text().splitlines()
     assert len(cloud) == len(refs) == 20

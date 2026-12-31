@@ -2,18 +2,18 @@
 # Run after just workers. Stage a fresh runtime, never the local model package.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-name=lulabye-0.1.0-preview.66-x86_64
+name=$(packaging/version.sh --archive)
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 bundle="$work/$name"
 mkdir -p "$bundle"/{tools,runtime/licenses} dist
 cp LICENSE "$bundle/"
-bash preview/stage.sh "$bundle/runtime" --runtime-only
+bash runtime/stage.sh "$bundle/runtime" --runtime-only
 cp .build/blood-sdk/{LICENSE,THIRD-PARTY-NOTICES.md,UNICODE-LICENSE.txt} \
    "$bundle/runtime/licenses/"
 cp packaging/github/NOTICE "$bundle/runtime/licenses/"
 cp 71-lulabye-npu.rules packaging/github/install.sh "$bundle/"
-cp packaging/github/models.py quality/{acoustic_graph,electra_graph,context,lexicon}.py "$bundle/tools/"
+cp packaging/github/{models,model_manifest}.py quality/{acoustic_graph,electra_graph,context,lexicon}.py "$bundle/tools/"
 if find "$bundle" \( -type l -o -name '*.blob' -o -name '*.onnx' -o -name '*.msgpack' -o -name context -o -name vocab.txt -o -name tokens.txt \) -print | grep .; then
   echo 'Refusing to publish model artifacts or symlinks' >&2
   exit 1

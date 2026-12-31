@@ -242,7 +242,7 @@ static double now(void) {
   clock_gettime(CLOCK_MONOTONIC, &t);
   return t.tv_sec + t.tv_nsec / 1e9;
 }
-static int show(bool preview) {
+static int show(bool demo_mode) {
   if (!locate())
     return 1;
   struct wl_display *display = wl_display_connect(NULL);
@@ -290,7 +290,7 @@ static int show(bool preview) {
   wl_shm_pool_destroy(pool);
   if (wl_display_roundtrip(display) < 0)
     return 1;
-  if (!preview && fcntl(0, F_SETFL, O_NONBLOCK) < 0)
+  if (!demo_mode && fcntl(0, F_SETFL, O_NONBLOCK) < 0)
     return 1;
   double start = now(), next = start;
   float voice = 0, level = 0, stop = -1;
@@ -298,7 +298,7 @@ static int show(bool preview) {
   for (;;) {
     double current = now();
     float t = current - start;
-    if (preview) {
+    if (demo_mode) {
       level = demo(t);
       if (t > 5 && stop < 0)
         stop = t;
@@ -354,5 +354,5 @@ int main(int argc, char **argv) {
   }
   if (!strcmp(arg, "--frames"))
     return frames();
-  return show(!strcmp(arg, "--preview"));
+  return show(!strcmp(arg, "--demo"));
 }

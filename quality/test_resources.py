@@ -1,10 +1,23 @@
 """Exact shortcuts must preserve the words, punctuation, and alignment tie order."""
 
+import importlib.util
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
+import electra_runtime
+from electra_runtime import parse_packet
 from prose import choose_medium, render, restore
 from voting import align
+
+
+def _model_manifest():
+    path = Path("packaging/github/model_manifest.py")
+    spec = importlib.util.spec_from_file_location("model_manifest", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 class ResourceTests(unittest.TestCase):
@@ -29,6 +42,9 @@ class ResourceTests(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             choose_medium("go now", "go next", "CHUNK|go\nCHUNK|now\nwrong")
+        for bad in ("", "CHUNK|go\nincomplete", "not-a-packet"):
+            with self.assertRaises(ValueError):
+                parse_packet(bad)
 
     def test_alignment(self):
         self.assertEqual(align(["a", "a"], ["a"]), [[], [], [], ["a"], []])
@@ -41,3 +57,68 @@ class ResourceTests(unittest.TestCase):
         self.assertEqual(slots[31], [15])
         self.assertEqual(slots[-1], list(range(60, 75)))
         self.assertEqual([x for slot in slots for x in slot], b)
+
+    def test_model_manifest_write_verify_and_tamper(self):
+        manifest = _model_manifest()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "fastconformer").mkdir()
+            (root / "fastconformer/stage0.blob").write_bytes(b"blob")
+            (root / "fastconformer/tokens.txt").write_text("tokens\n")
+            (root / "context").write_bytes(b"context")
+            self.assertEqual(manifest.write_manifest(root), 3)
+            self.assertEqual(manifest.verify_manifest(root), 3)
+            (root / "context").write_bytes(b"tampered")
+            with self.assertRaises(SystemExit):
+                manifest.verify_manifest(root)
+
+    def test_guarded_context_selection(self):
+        chunks = [{"push to get hub now": 0.5, "push to github now": 0.2}]
+        texts = list(chunks[0])
+        with patch.object(electra_runtime, "alternatives", return_value=texts), patch.object(
+            electra_runtime, "infer", return_value=[[[0.0]], [[0.0]]]
+        ):
+            self.assertEqual(
+                electra_runtime.select_chunks(chunks), "push to get hub now"
+            )
+            self.assertEqual(
+                electra_runtime.select_chunks(chunks, ("GitHub",)),
+                "push to github now",
+            )
+            self.assertEqual(
+                electra_runtime.select_chunks(chunks, ("GitLab",)),
+                "push to get hub now",
+            )
+
+    def test_choose_medium_passes_context_phrases(self):
+        packet = (
+            "CHUNK|push to get hub now\n"
+            "09999000000000|push to github now\n"
+            "push to get hub now"
+        )
+        with patch.object(
+            electra_runtime,
+            "alternatives",
+            return_value=["push to get hub now", "push to github now"],
+        ), patch.object(electra_runtime, "infer", return_value=[[[0.0]], [[0.0]]]):
+            self.assertEqual(
+                choose_medium("push to get hub now", "push to get hug now", packet),
+                "push to get hub now",
+            )
+            self.assertEqual(
+                choose_medium(
+                    "push to get hub now", "push to get hug now", packet, ("GitHub",)
+                ),
+                "push to github now",
+            )
+
+    def test_context_guard_rejects_negation_deletion(self):
+        chunks = [{"do not push to get hub": 0.5, "do push to github": 0.2}]
+        texts = list(chunks[0])
+        with patch.object(electra_runtime, "alternatives", return_value=texts), patch.object(
+            electra_runtime, "infer", return_value=[[[0.0]], [[0.0]]]
+        ):
+            self.assertEqual(
+                electra_runtime.select_chunks(chunks, ("GitHub",)),
+                "do not push to get hub",
+            )

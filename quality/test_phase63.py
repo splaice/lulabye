@@ -41,7 +41,7 @@ CASES = [
 
 class ReportedCases(unittest.TestCase):
     def test_dictation(self):
-        config = tomllib.loads(Path("preview/vocabulary.toml").read_text())
+        config = tomllib.loads(Path("runtime/vocabulary.toml").read_text())
         for source, expected in CASES:
             with self.subTest(source=source):
                 self.assertEqual(render(restore(source), config), expected)

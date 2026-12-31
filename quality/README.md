@@ -14,7 +14,7 @@ Each split pair contains 146 clips from 73 readers. A paired reader bootstrap wi
 
 With permission we sent only the first 20 public test clips to Superwhisper Cloud (sv-1). On those 406 words Small made 22 errors, Medium made 18 and Cloud made 8. The Cloud CLI reported identical normalized scores for raw and final text. This comparison does not cover Superwhisper offline. The automated checks run locally.
 
-## Blood preview
+## Blood runtime
 
 The first table is historical. The [public installer](../packaging/github/install.sh)
 uses [pinned model inputs](../packaging/github/models.py) and builds graphs locally.
@@ -23,17 +23,17 @@ development. See [data credits](../NOTICE.md) for transcript sources.
 
 ## Phases 55–58
 
-Build and extract using [the preview instructions](../preview/README.md).
+Build and extract using [the runtime instructions](../runtime/README.md).
 From the repository root run the following against the extracted executable.
 
 ```sh
-export PYTHONPATH=preview
+export PYTHONPATH=runtime
 python quality/direct_check.py "$app"
-python quality/check_preview.py "$app"
+python quality/check_runtime.py "$app"
 python quality/requests_bench.py "$app"
 for mode in fast accurate; do
   LULABYE_TEST_CANDIDATE="$app" LULABYE_MODE=$mode LULABYE_COMPARE_MODELS=1 \
-    LULABYE_PREVIEW_TIMING=1 python native/wayland.py --preview
+    LULABYE_CANDIDATE_TIMING=1 python native/wayland.py --candidate
 done
 ```
 
@@ -61,13 +61,13 @@ Superwhisper Cloud result as a JSON string. requests.sha256 fixes the
 selected row order and audio digests. The local data is outside version control.
 
 For a paired timing comparison, run
-`PYTHONPATH=preview python quality/paired_preview.py "$old_app" "$app"`
+`PYTHONPATH=runtime python quality/paired_runtime.py "$old_app" "$app"`
 using the extracted phase 54 and 58 launchers. This alternates which build
 runs first across the same 20 files, uses each build's packaged vocabulary
 and reports medians. It measures cold file CLI calls. Delivery through
 a desktop keyboard simulator can take longer, especially for long text.
 
-### Accurate voting in preview 65
+### Accurate voting in release 65
 
 FastConformer supplies the alignment and breaks ties. Parakeet and
 rescored Medium can override a word when they agree. If FastConformer and
@@ -81,21 +81,21 @@ These are unseen utterances from previously sampled readers. Errors fell
 from 96 to 89 in 3,272 words, with 11 clips improving and 5 getting worse.
 The comparison below runs each recognizer once and scores both voting
 rules against the same reference. Use the fixture environment with PyArrow
-for the first command and the extracted preview launcher for the second.
+for the first command and the extracted runtime launcher for the second.
 
 ```sh
 python quality/fixtures.py --holdout
-PYTHONPATH=preview python quality/holdout.py "$app"
+PYTHONPATH=runtime python quality/holdout.py "$app"
 ```
 
-### Comparing resources in two extracted previews
+### Comparing resources in two extracted runtimes
 
 Use the launchers inside the two package trees. For example, from the repo root
 after preparing the public fixtures and the extra holdout sample, run
 
 ```sh
-old="$PWD/.build/preview-65/usr/bin/lulabye-preview"
-new="$PWD/.build/preview-66/usr/bin/lulabye-preview"
+old="$PWD/.build/lulabye-old/usr/bin/lulabye"
+new="$PWD/.build/lulabye/usr/bin/lulabye"
 python quality/resources.py "$old" "$new" --manifest all --log .build/files.jsonl
 python quality/resources.py "$old" "$new" --manifest all --replay --log .build/captures.jsonl
 ```
@@ -125,7 +125,7 @@ clean mappings lets Linux reclaim pages but does not guarantee immediate
 eviction from the file cache. These measurements do not include all NPU
 driver allocations or measure energy consumption.
 
-### Preview 66 compared with 65
+### Runtime 66 compared with 65
 
 The final Accurate replay run matched all 1,182 v65 transcripts exactly.
 Both versions used the same local Intel NPU. Values are medians except for

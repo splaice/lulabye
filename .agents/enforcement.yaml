@@ -1,45 +1,42 @@
 # Local recipes only. Gaps describe missing release evidence, never waivers.
 P001:
   subsystem: formatting
-  sources: [preview/prose.py, preview/lulabye-preview, preview/launcher]
+  sources: [runtime/prose.py, runtime/lulabye_launcher.py, runtime/launcher]
   checks:
     test-verbatim: behavioural
     test-delivery: integration
 P003:
   subsystem: inference
-  sources: [npu, preview/warm.blood, preview/electra.blood, quality/voting.py, quality/electra_runtime.py, preview/lulabye-preview]
+  sources: [npu, runtime/warm.blood, runtime/electra.blood, quality/voting.py, quality/electra_runtime.py, runtime/lulabye_launcher.py]
   checks:
     test-workers: behavioural
     lint-runtime: static
-  gaps:
-    - Verify production NPU placement, idle cleanup and matched G002/G003 measurements.
+    test-offline-prepared: integration
+    check-release-evidence: evidence
 P005:
   subsystem: runtime
-  sources: &runtime [preview, quality/voting.py, quality/electra_runtime.py]
+  sources: &runtime [runtime, quality/voting.py, quality/electra_runtime.py]
   checks:
     lint-runtime: static
     test-offline: integration
-  gaps:
-    - Verify prepared workers offline and recovery from interrupted refresh.
+    test-offline-prepared: integration
 P008:
   subsystem: research
   sources: [quality/enforcement.py, quality/resources.py, quality/budgets.py]
   checks:
     check-mandates: governance
-  gaps:
-    - Verify original consent and coverage of actual experimental actions.
+    check-consent: governance
 G004:
   subsystem: delivery
-  sources: [preview/lulabye-preview, preview/omarchy-dictation-lulabye-preview]
+  sources: [runtime/lulabye_launcher.py, runtime/omarchy-dictation-lulabye]
   checks:
     test-delivery: integration
-  gaps:
-    - Verify exact receipt and no unintended submission in supported applications.
+    test-delivery-desktop: integration
 G006:
   subsystem: runtime
   sources: *runtime
   checks:
     test-offline: integration
+    test-offline-prepared: integration
     test-workers: behavioural
-  gaps:
-    - Verify privacy, failure recovery, duplicate prevention and upgrade preservation.
+    check-release-evidence: evidence

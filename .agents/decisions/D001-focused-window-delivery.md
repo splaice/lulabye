@@ -8,7 +8,7 @@ goals: [G004, G006]
 ---
 
 Keep [focused-window dictation](../../README.md) as implemented by the
-[preview driver](../../preview/lulabye-preview). The user rejected proposed
+[runtime driver](../../runtime/lulabye_launcher.py). The user rejected proposed
 P009, including recording-start destination binding and clipboard recovery.
 
 The user controls the destination through focus. A user choosing another

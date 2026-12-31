@@ -12,7 +12,7 @@ The receiving agent interprets the instruction. Preserve recognised words, inclu
 
 **Example:** Keep “Friday, I mean Saturday” intact. Reducing it to “Saturday” loses information.
 
-**Check:** Run `python -m unittest quality.test_verbatim`. Compare the default formatted output with the recognised word sequence. Fail on inserted, deleted or substituted words. Also verify that changing the destination alone never enables rewriting (proposed).
+**Check:** Run `python -m unittest quality.test_verbatim`. Compare the default formatted output with the recognised word sequence. Fail on inserted, deleted or substituted words. Also verify that changing the destination alone never enables rewriting (`test_destination_cannot_enable_rewriting` in `just test-delivery`).
 
 ## P002 — Accuracy first · Strong preference
 
