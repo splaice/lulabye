@@ -23,7 +23,10 @@ For a release:
 - keep the release tag at `./packaging/version.sh --tag` (`v0.2.1` for this
   release);
 - update the release/install examples in `README.md` and `runtime/README.md`
-  to the printed tag and package version.
+  to the printed tag and package version;
+- add a dated entry at the top of [CHANGELOG.md](CHANGELOG.md) with user-visible
+  changes, fixes and any upgrade steps. Mark local builds as such until published.
+  Keep earlier entries when refreshing `RELEASE_NOTES.md` for the latest release.
 
 ## What gets published
 
@@ -115,13 +118,13 @@ tag=$(./packaging/version.sh --tag)
 version=$(./packaging/version.sh --version)
 
 # Commit the release changes and create the release tag locally.
-git add VERSION PKGREL README.md runtime/README.md RELEASING.md RELEASE_NOTES.md
+git add VERSION PKGREL README.md runtime/README.md RELEASING.md CHANGELOG.md RELEASE_NOTES.md
 git commit -m "Release $pkgversion"
 git tag -a "$tag" -m "LulaBye $version"
-git push origin HEAD "$tag"
+git push https://github.com/splaice/lulabye.git HEAD:main "$tag"
 
 # Create the GitHub release and upload only the public assets.
-gh release create "$tag" \
+gh release create "$tag" --repo splaice/lulabye --verify-tag \
   "dist/lulabye-$pkgversion-x86_64.tar.gz" \
   "dist/lulabye-$pkgversion-x86_64.tar.gz.sha256" \
   "dist/public/lulabye-$pkgversion-x86_64.pkg.tar.zst" \

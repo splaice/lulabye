@@ -4,7 +4,7 @@
 
 LulaBye replaces Superwhisper on Omarchy. Hold **Right Alt**, speak English, and release to type into the focused window. **Alt + Space** toggles recording. Once installed, dictation works offline without an account or API key.
 
-[Download LulaBye for the Intel NPU](https://github.com/splaice/lulabye/releases/tag/v0.2.1) · [Installation](#installation) · [Terminal demo](docs/images/06-terminal.mp4) · [Benchmarks](#benchmarks)
+[Download LulaBye for the Intel NPU](https://github.com/splaice/lulabye/releases/tag/v0.2.1) · [Installation](#installation) · [Terminal demo](docs/images/06-terminal.mp4) · [Benchmarks](#benchmarks) · [Changelog](CHANGELOG.md)
 
 ## Installation
 
