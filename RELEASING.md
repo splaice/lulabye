@@ -7,20 +7,20 @@ This is the packaging and GitHub release runbook for the current runtime.
 Do not edit version numbers in build scripts or PKGBUILDs. They are templates
 rendered from:
 
-- `VERSION` — upstream/project release version (SemVer), currently `0.2.0`.
-- `PKGREL` — Arch package revision, currently `2`.
+- `VERSION` — upstream/project release version (SemVer), currently `0.2.1`.
+- `PKGREL` — Arch package revision, currently `1`.
 - `packaging/version.sh` — derives all package and release values.
 
 ```bash
 ./packaging/version.sh --check
-# VERSION=0.2.0 PKGREL=2 PKGVERSION=0.2.0-2 TAG=v0.2.0
+# VERSION=0.2.1 PKGREL=1 PKGVERSION=0.2.1-1 TAG=v0.2.1
 ```
 
 For a release:
 
 - bump `VERSION` for a new upstream release;
 - bump `PKGREL` for a packaging-only rebuild at the same `VERSION`;
-- keep the release tag at `./packaging/version.sh --tag` (`v0.2.0` for this
+- keep the release tag at `./packaging/version.sh --tag` (`v0.2.1` for this
   release);
 - update the release/install examples in `README.md` and `runtime/README.md`
   to the printed tag and package version.
@@ -86,7 +86,7 @@ bash packaging/arch/public/test-install \
   "dist/public/lulabye-$pkgversion-x86_64.pkg.tar.zst"
 ```
 
-Pass a previous public package as the second argument to test an upgrade.
+Pass older public packages as additional arguments to test each upgrade to the new version.
 The test installs the package, prepares the private user model directory,
 checks `lulabye --version`, exercises both speech modes, checks package
 replacement and removal, and verifies that user models remain.
@@ -115,7 +115,7 @@ tag=$(./packaging/version.sh --tag)
 version=$(./packaging/version.sh --version)
 
 # Commit the release changes and create the release tag locally.
-git add VERSION PKGREL README.md runtime/README.md
+git add VERSION PKGREL README.md runtime/README.md RELEASING.md RELEASE_NOTES.md
 git commit -m "Release $pkgversion"
 git tag -a "$tag" -m "LulaBye $version"
 git push origin HEAD "$tag"

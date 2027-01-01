@@ -4,26 +4,26 @@
 
 LulaBye replaces Superwhisper on Omarchy. Hold **Right Alt**, speak English, and release to type into the focused window. **Alt + Space** toggles recording. Once installed, dictation works offline without an account or API key.
 
-[Download LulaBye for the Intel NPU](https://github.com/splaice/lulabye/releases/tag/v0.2.0) · [Installation](#installation) · [Terminal demo](docs/images/06-terminal.mp4) · [Benchmarks](#benchmarks)
+[Download LulaBye for the Intel NPU](https://github.com/splaice/lulabye/releases/tag/v0.2.1) · [Installation](#installation) · [Terminal demo](docs/images/06-terminal.mp4) · [Benchmarks](#benchmarks)
 
 ## Installation
 
 LulaBye targets **x86-64 Omarchy with Hyprland and an Intel NPU**. Tested on an Intel Core 5 320 with intel-npu-driver 1.39.1. Other driver and hardware combinations are unverified. There is no CPU fallback.
 
-Allow several GB of free space. Setup downloads the [model inputs](packaging/github/models.py), [dictionaries and temporary compiler](packaging/github/install.sh) from upstream. Review their [terms](NOTICE.md) before running setup. The installer checks the downloads, compiles six graphs on your NPU, and tests both modes with an ALSA sample. It leaves your dictation provider unchanged.
+Allow several GB of free space. Setup downloads the [model inputs](packaging/github/models.py), [dictionaries and temporary compiler](packaging/github/install.sh) from upstream. Review their [terms](NOTICE.md) before running setup. The installer checks the downloads, compiles seven graphs for your NPU, and tests both modes with an ALSA sample. It leaves your dictation provider unchanged.
 
 Choose one installation method. Both use the same runtime and upstream inputs.
 
 ### Pacman
 
-Pacman installs the commands and dependencies. Run setup once per desktop user without sudo. Finish any recording before upgrading. If you previously installed the tarball, follow the backup steps below first so that its links do not shadow the pacman commands.
+Pacman installs the commands and dependencies. Run setup once per desktop user without sudo. **Upgrading from 0.2.0?** Finish recording before upgrading, then rerun `lulabye-setup` to prepare the voice activity detector. If you previously installed the tarball, follow the backup steps below first so that its links do not shadow the pacman commands.
 
 ```bash
 (
   set -eu
   cd "$(mktemp -d)"
-  base=https://github.com/splaice/lulabye/releases/download/v0.2.0
-  pkg=lulabye-0.2.0-2-x86_64.pkg.tar.zst
+  base=https://github.com/splaice/lulabye/releases/download/v0.2.1
+  pkg=lulabye-0.2.1-1-x86_64.pkg.tar.zst
   curl -fLO "$base/$pkg"
   curl -fLO "$base/$pkg.sha256"
   sha256sum -c "$pkg.sha256"
@@ -43,7 +43,7 @@ sudo pacman -S --needed intel-npu-driver level-zero-loader python uv curl ffmpeg
 ls -l /dev/accel/accel0
 ```
 
-The tarball is a separate **per-user** install: its `install.sh` copies the runtime to `~/.local/share/lulabye-0.2.0` and creates links in `~/.local/bin`. For a system package installation under `/usr`, use the pacman method above.
+The tarball is a separate **per-user** install: its `install.sh` copies the runtime to `~/.local/share/lulabye-0.2.1` and creates links in `~/.local/bin`. For a system package installation under `/usr`, use the pacman method above.
 
 Run this in Bash as your desktop user. Only the dependency installation above needs sudo.
 
@@ -51,8 +51,8 @@ Run this in Bash as your desktop user. Only the dependency installation above ne
 (
   set -eu
   cd "$(mktemp -d)"
-  base=https://github.com/splaice/lulabye/releases/download/v0.2.0
-  name=lulabye-0.2.0-2-x86_64
+  base=https://github.com/splaice/lulabye/releases/download/v0.2.1
+  name=lulabye-0.2.1-1-x86_64
   curl -fLO "$base/$name.tar.gz"
   curl -fLO "$base/$name.tar.gz.sha256"
   sha256sum -c "$name.tar.gz.sha256"
@@ -88,7 +88,7 @@ Then run `lulabye-setup` for pacman or `bash install.sh` for the tarball.
 **Tarball only.** Setup refuses to overwrite an existing install. To reinstall after a driver change, switch providers and finish recording first. These commands remove only links pointing to this build and keep the old files as a backup. Then repeat installation.
 
 ```bash
-app="${XDG_DATA_HOME:-$HOME/.local/share}/lulabye-0.2.0"
+app="${XDG_DATA_HOME:-$HOME/.local/share}/lulabye-0.2.1" # use the installed version
 for cmd in lulabye omarchy-dictation-lulabye; do
   link="$HOME/.local/bin/$cmd"
   if [[ $(readlink "$link") == "$app/$cmd" ]]; then unlink "$link"; fi
@@ -125,7 +125,7 @@ if [[ -x /usr/lib/lulabye/lulabye-dust ]]; then
 elif [[ -x /usr/lib/lulabye/runtime/lulabye-dust ]]; then
   /usr/lib/lulabye/runtime/lulabye-dust --demo --text "Leave the light on for me."
 else
-  "${XDG_DATA_HOME:-$HOME/.local/share}/lulabye-0.2.0/lulabye-dust" --demo --text "Leave the light on for me."
+  "${XDG_DATA_HOME:-$HOME/.local/share}/lulabye-0.2.1/lulabye-dust" --demo --text "Leave the light on for me."
 fi
 ```
 
@@ -159,11 +159,11 @@ The [35-clip comparison](quality/README.md) uses 20 LibriSpeech readings and 15 
 
 ### Build from source
 
-Version metadata lives in `VERSION` (upstream release, currently `0.2.0`) and
+Version metadata lives in `VERSION` (upstream release, currently `0.2.1`) and
 `PKGREL` (Arch package revision). `packaging/version.sh` derives package and
 release values for build scripts and PKGBUILD templates; for example
-`./packaging/version.sh --pkgversion` prints `0.2.0-2` and
-`./packaging/version.sh --tag` prints `v0.2.0`.
+`./packaging/version.sh --pkgversion` prints `0.2.1-1` and
+`./packaging/version.sh --tag` prints `v0.2.1`.
 
 For local policy checks, run `just verify`. Before distributing a release,
 run `just release-gates` separately. See [verification setup and scope](quality/enforcement.md).
@@ -177,7 +177,7 @@ just package
 
 The recipes fetch Blood 0.0.28 and pinned Level Zero headers. The archive and checksum appear in `dist/`. Extract the archive and run its installer as above. [Local development packages](runtime/README.md) contain device-specific data and must stay local.
 
-Build the public pacman package with `bash packaging/arch/public/build` (or `just release-artifacts` to build both public artifacts). It uses the checksum-pinned 0.2.0-2 release archive and writes the package and checksum to `dist/public/`. Test with `bash packaging/arch/public/test-install dist/public/*.pkg.tar.zst` on a supported NPU. Pass a previous package as a second argument to test an upgrade. See [RELEASING.md](RELEASING.md) for the complete packaging and GitHub release runbook.
+Build the public pacman package with `bash packaging/arch/public/build` (or `just release-artifacts` to build both public artifacts). It uses the checksum-pinned 0.2.1-1 release archive and writes the package and checksum to `dist/public/`. Test with `bash packaging/arch/public/test-install dist/public/lulabye-0.2.1-1-x86_64.pkg.tar.zst` on a supported NPU. Pass a previous package as a second argument to test an upgrade. See [RELEASING.md](RELEASING.md) for the complete packaging and GitHub release runbook.
 
 ## License
 

@@ -14,7 +14,8 @@ if [[ ! -x "$runtime/$name" ]]; then
 fi
 if [[ $name == lulabye && ${1-} != --help && ${1-} != -h && ${1-} != --version ]] ||
    [[ $name == omarchy-dictation-lulabye && ${1-} != stop ]]; then
-  if [[ ! -s "$models/context" || ! -s "$models/medium/ctc/NPU.blob" || ! -s "$models/electra/model.blob" ]]; then
+  if [[ ! -s "$models/context" || ! -s "$models/medium/ctc/NPU.blob" ||
+        ! -s "$models/electra/model.blob" || ! -s "$models/vad/model.blob" ]]; then
     echo 'Run lulabye-setup as your desktop user before using LulaBye.' >&2
     exit 1
   fi

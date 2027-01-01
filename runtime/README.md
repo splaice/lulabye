@@ -19,7 +19,7 @@ From the repo root after building the local archive, run
 
 ```sh
 mkdir -p .build/lulabye
-bsdtar -xf dist/lulabye-0.2.0-2-x86_64.pkg.tar.zst -C .build/lulabye
+bsdtar -xf dist/lulabye-0.2.1-1-x86_64.pkg.tar.zst -C .build/lulabye
 app="$PWD/.build/lulabye/usr/bin/lulabye"
 "$app" file .build/quality/audio/237-134500-0027.wav
 "$app" file .build/quality/audio/237-134500-0027.wav --mode accurate
@@ -91,10 +91,10 @@ check, not an independent estimate of dictation quality.
 
 The Omarchy adapter defaults to Accurate and types into the focused window.
 The separate launcher defaults to Fast. For normal system installation, install the built package with
-`sudo pacman -U dist/lulabye-0.2.0-2-x86_64.pkg.tar.zst`.
+`sudo pacman -U dist/lulabye-0.2.1-1-x86_64.pkg.tar.zst`.
 To test side by side with the stable package, the developer-only
 `bash runtime/install-user.sh .build/lulabye/usr/lib/lulabye`
-copies a private runtime into `~/.local/share/lulabye-0.2.0` and adds two
+copies a private runtime into `~/.local/share/lulabye-0.2.1` and adds two
 commands in `~/.local/bin`, selecting lulabye. Switch back with
 `omarchy dictation use lulabye`. The standalone stable launcher and any
 bindings that invoke it directly are unchanged.

@@ -2,14 +2,17 @@
 # Isolate every pacman write, hook and cache in a disposable directory.
 set -euo pipefail
 package=$(realpath "$1")
-previous=
-if [[ $# -gt 1 ]]; then previous=$(realpath "$2"); fi
+shift
+previous=()
+for old in "$@"; do
+  previous+=("$(realpath "$old")")
+done
 # The compiler, its inputs and the previous package can exhaust a small tmpfs.
 sandbox=$(mktemp -d "$(dirname "$package")/.test.XXXXXXXX")
 trap 'rm -rf "$sandbox"' EXIT
 root="$sandbox/root"
 mkdir -p "$root/var/lib/pacman" "$root/var/log" "$root/var/cache/pacman/pkg" "$root/etc" "$sandbox/home"
-cp -r /var/lib/pacman/local "$root/var/lib/pacman/"
+cp -R /var/lib/pacman/local "$root/var/lib/pacman/"
 printf '[options]\nArchitecture = auto\nLocalFileSigLevel = Optional\n' >"$sandbox/pacman.conf"
 pm=(fakeroot pacman --config "$sandbox/pacman.conf" --root "$root" --dbpath "$root/var/lib/pacman" --logfile "$root/var/log/pacman.log" --cachedir "$root/var/cache/pacman/pkg" --noconfirm)
 export HOME="$sandbox/home" XDG_DATA_HOME="$sandbox/user data"
@@ -35,10 +38,18 @@ lulabye-setup
 models="$XDG_DATA_HOME/lulabye/models"
 [[ $(find "$models" -name '*.blob' | wc -l) == 7 && -s $models/vad/model.blob && -s $models/context && -s $models/models.sha256 ]]
 (cd "$models" && sha256sum -c models.sha256)
-if [[ $previous ]]; then
-  "${pm[@]}" -U "$previous"
+# A user upgrading from the six-graph release needs to rerun setup.
+mv "$models/vad" "$sandbox/vad"
+if lulabye file missing.wav 2>"$sandbox/error"; then exit 1; fi
+grep -q 'Run lulabye-setup' "$sandbox/error"
+mv "$sandbox/vad" "$models/vad"
+for old in "${previous[@]}"; do
+  "${pm[@]}" -U "$old"
   "${pm[@]}" -Qk lulabye
-fi
+  "${pm[@]}" -U "$package"
+  "${pm[@]}" -Qk lulabye
+  (cd "$models" && sha256sum -c models.sha256)
+done
 "${pm[@]}" -U "$package"
 "${pm[@]}" -Qk lulabye
 [[ ! -e "$root/usr/lib/lulabye/runtime/context" ]]

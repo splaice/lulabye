@@ -80,6 +80,7 @@ release-artifacts: package
 
 workers: blood-sdk dust blood-desktop blood-npu
     bash npu/build.sh acoustic
+    bash npu/build.sh vad
     bash npu/build.sh partial
     bash runtime/record.sh
     bash runtime/neural.sh
