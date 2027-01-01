@@ -23,6 +23,10 @@ cd "$HOME"
 lulabye --help >/dev/null
 [[ $(lulabye --version) == "$(cat "$root/usr/lib/lulabye/runtime/VERSION")" ]]
 [[ -s $root/usr/lib/lulabye/runtime/VERSION ]]
+[[ -s $root/usr/share/licenses/lulabye/FONT-LICENSE.txt ]]
+for style in blood dust; do
+  LULABYE_ANIMATION="$style" "$root/usr/lib/lulabye/runtime/lulabye-dust" --frames --text 'Check live text' >/dev/null
+done
 [[ -d $root/usr/lib/lulabye/runtime && -d $root/usr/lib/lulabye/tools ]]
 [[ ! -e $root/usr/lib/lulabye/runtime/context ]]
 [[ -z $(find "$root/usr" -name '*.blob' -print) ]]

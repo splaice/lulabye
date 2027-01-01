@@ -4,8 +4,8 @@ pkgrel=@PKGREL@
 pkgdesc='Offline English dictation for Intel NPU (run lulabye-setup as your user)'
 arch=(x86_64)
 url=https://github.com/splaice/lulabye
-license=(MIT)
-depends=(bash coreutils util-linux python glibc libgcc json-c intel-npu-driver level-zero-loader
+license=(MIT OFL-1.1)
+depends=(bash coreutils util-linux python glibc libgcc json-c freetype2 harfbuzz intel-npu-driver level-zero-loader
          libsndfile wayland pipewire-audio wl-clipboard wtype uv curl tar gzip ffmpeg alsa-utils)
 options=('!debug' '!lto' '!strip')
 _bundle=lulabye-@PKGVERSION@-x86_64

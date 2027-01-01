@@ -7,7 +7,7 @@ src="$work/worker"
 mkdir -p "$src/ctc" dist
 sha256sum -c packaging/arch/model.sha256
 install -m755 lulabye-desktop "$src/lulabye"
-cp lulabye-dust 71-lulabye-npu.rules "$src/"
+cp lulabye-dust overlay/FONT-LICENSE.txt 71-lulabye-npu.rules "$src/"
 cp packaging/arch/{NOTICE,vocabulary.toml,omarchy-install-dictation-lulabye} "$src/"
 cp .build/npu-ir/ctc/{tokens.txt,NPU.blob} "$src/ctc/"
 (cd "$src" && sha256sum ctc/{NPU.blob,tokens.txt} >model.sha256 && ./lulabye doctor)

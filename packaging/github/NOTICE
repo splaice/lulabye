@@ -3,6 +3,8 @@ LulaBye — https://github.com/splaice/lulabye
 LulaBye's original code is MIT licensed. See the archive's top-level
 LICENSE. The LICENSE, THIRD-PARTY-NOTICES.md and UNICODE-LICENSE.txt
 in runtime/licenses cover Blood and its components.
+The embedded Fraunces and Manrope fonts are covered by FONT-LICENSE.txt
+(SIL Open Font License 1.1).
 
 Setup downloads the OpenVINO SDK, Python dependencies, CMUdict,
 SymSpell dictionaries and model inputs from their upstream hosts.

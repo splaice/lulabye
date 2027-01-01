@@ -3,8 +3,8 @@ pkgver=@PKGVER@
 pkgrel=@PKGREL@
 pkgdesc='Local Fast and Accurate English dictation runtime for Intel NPU'
 arch=(x86_64)
-license=('MIT' 'LicenseRef-NVIDIA-NGC' 'Apache-2.0')
-depends=(bash coreutils util-linux glibc libgcc json-c intel-npu-driver level-zero-loader
+license=('MIT' 'LicenseRef-NVIDIA-NGC' 'Apache-2.0' 'OFL-1.1')
+depends=(bash coreutils util-linux glibc libgcc json-c freetype2 harfbuzz intel-npu-driver level-zero-loader
          libsndfile wayland pipewire-audio wl-clipboard wtype)
 options=('!debug' '!lto' '!strip')
 source=("runtime.tar")

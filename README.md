@@ -39,7 +39,7 @@ After setup, [activate LulaBye](#activation). Pacman installs the runtime in `/u
 Install the dependencies and check for an accessible accelerator.
 
 ```bash
-sudo pacman -S --needed intel-npu-driver level-zero-loader python uv curl ffmpeg alsa-utils libsndfile pipewire-audio wayland wtype wl-clipboard json-c
+sudo pacman -S --needed intel-npu-driver level-zero-loader python uv curl ffmpeg alsa-utils libsndfile pipewire-audio wayland wtype wl-clipboard json-c freetype2 harfbuzz
 ls -l /dev/accel/accel0
 ```
 
@@ -121,13 +121,17 @@ dir="${XDG_CONFIG_HOME:-$HOME/.config}/lulabye"
 mkdir -p "$dir"
 echo blood > "$dir/animation"
 if [[ -x /usr/lib/lulabye/lulabye-dust ]]; then
-  /usr/lib/lulabye/lulabye-dust --demo
+  /usr/lib/lulabye/lulabye-dust --demo --text "Leave the light on for me."
+elif [[ -x /usr/lib/lulabye/runtime/lulabye-dust ]]; then
+  /usr/lib/lulabye/runtime/lulabye-dust --demo --text "Leave the light on for me."
 else
-  "${XDG_DATA_HOME:-$HOME/.local/share}/lulabye-0.2.0/lulabye-dust" --demo
+  "${XDG_DATA_HOME:-$HOME/.local/share}/lulabye-0.2.0/lulabye-dust" --demo --text "Leave the light on for me."
 fi
 ```
 
 Use `echo dust > "$dir/animation"` to restore Dust.
+
+Live text follows the recording style. Blood uses **Capillary** (Fraunces with a liquid underline); Dust uses **Stardrift** (Manrope with gathering sparks). Both fonts are built in. Long phrases show the newest words, and the line clears when you stop recording. The text can change as you speak; only the final transcript is delivered.
 
 ## Benchmarks
 
@@ -164,7 +168,7 @@ release values for build scripts and PKGBUILD templates; for example
 For local policy checks, run `just verify`. Before distributing a release,
 run `just release-gates` separately. See [verification setup and scope](quality/enforcement.md).
 
-With the dependencies above, install `base-devel`, `git` and `just`. From the checkout, run
+With the dependencies above, install `base-devel`, `git` and `just`. The overlay uses C23 `#embed` (GCC 15+). From the checkout, run
 
 ```bash
 just test

@@ -12,8 +12,8 @@
 #include <unistd.h>
 #include <wayland-server.h>
 
-static int blood;
-static int layers, inputs, frames, lit, positions;
+static int blood, scale;
+static int layers, inputs, frames, lit, positions, captions;
 static struct wl_resource *make(struct wl_client *, const struct wl_interface *,
                                 int, uint32_t);
 static int dispatch(const void *impl, void *obj, uint32_t opcode,
@@ -40,7 +40,7 @@ static int dispatch(const void *impl, void *obj, uint32_t opcode,
   } else if (!strcmp(name, "set_keyboard_interactivity"))
     assert(a[0].u == 0);
   else if (!strcmp(name, "set_buffer_scale"))
-    assert(a[0].i == 2);
+    assert(a[0].i == scale);
   else if (!strcmp(name, "set_exclusive_zone"))
     assert(a[0].i == -1);
   else if (!strcmp(name, "set_margin")) {
@@ -64,10 +64,23 @@ static int dispatch(const void *impl, void *obj, uint32_t opcode,
     struct wl_shm_buffer *buf = wl_shm_buffer_get(res);
     assert(buf);
     int w = wl_shm_buffer_get_width(buf), h = wl_shm_buffer_get_height(buf);
-    assert((w == 80 && h == (blood ? 2404 : 2600)) ||
-           ((h == 80 || (blood && h == 276)) && w == 4600));
+    assert((w == 40 * scale && h == (blood ? 1202 : 1300) * scale) ||
+           ((h == 40 * scale || (blood && h == 138 * scale)) &&
+            w == 2300 * scale));
     wl_shm_buffer_begin_access(buf);
     uint32_t *pixels = wl_shm_buffer_get_data(buf);
+    // The second strip carries the caption. Count opaque cream glyph interiors,
+    // independently of the red liquid and translucent edge particles.
+    if (frames % 4 == 1) {
+      int ink = 0;
+      for (int y = 0; y < h; y++)
+        for (int x = w / 2 - 100 * scale; x < w / 2 + 100 * scale; x++)
+          ink += pixels[y * w + x] == 0xfffff8e9;
+      if (ink > 30 * scale * scale)
+        captions++;
+      if (frames > 48)
+        assert(!ink);
+    }
     for (int i = 0; i < w * h; i++)
       if (pixels[i] >> 24) {
         lit++;
@@ -95,6 +108,7 @@ static void bind_global(struct wl_client *client, void *data, uint32_t version,
   }
 }
 int main(void) {
+  scale = getenv("TEST_SCALE") && !strcmp(getenv("TEST_SCALE"), "1") ? 1 : 2;
   blood = getenv("LULABYE_ANIMATION") &&
           !strcmp(getenv("LULABYE_ANIMATION"), "blood");
   int sockets[2], levels[2];
@@ -136,7 +150,9 @@ int main(void) {
   int status;
   struct rusage usage;
   alarm(8);
-  assert(write(levels[1], "\340", 1) == 1);
+  static const char packet[] = "\340\xff\x01\x0a\x00"
+                               "Light test";
+  assert(write(levels[1], packet, sizeof packet - 1) == sizeof packet - 1);
   while (wait4(pid, &status, WNOHANG, &usage) == 0) {
     wl_event_loop_dispatch(wl_display_get_event_loop(server), 10);
     wl_display_flush_clients(server);
@@ -147,9 +163,10 @@ int main(void) {
   }
   assert(WIFEXITED(status) && !WEXITSTATUS(status));
   assert(layers == 4 && inputs == 4 && positions == 15 && frames > 40 &&
-         lit > 20);
-  printf("4 click-through strips, %d frames, %.1f MB helper peak RSS\n",
-         frames / 4, usage.ru_maxrss * 1024. / 1e6);
+         lit > 20 && captions >= 8);
+  printf("%dx: 4 click-through strips, %d/%d frames with text, %.1f MB helper "
+         "peak RSS\n",
+         scale, captions, frames / 4, usage.ru_maxrss * 1024. / 1e6);
   wl_display_destroy_clients(server);
   wl_display_destroy(server);
 }

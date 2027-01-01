@@ -1,207 +1,249 @@
 #include "text.h"
+#include "render.h"
+#include <ft2build.h>
+#include FT_FREETYPE_H
+#include FT_MULTIPLE_MASTERS_H
+#include <hb-ft.h>
+#include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
-/* 3x5 text font; lowercase maps to uppercase. */
-static const unsigned char FONT[95][5] = {
-    {0, 0, 0, 0, 0}, /*   */
-    {2, 2, 2, 0, 2}, /* ! */
-    {5, 5, 0, 0, 0}, /* " */
-    {5, 7, 5, 7, 5}, /* # */
-    {3, 6, 2, 3, 6}, /* $ */
-    {5, 1, 2, 4, 5}, /* % */
-    {2, 5, 2, 5, 3}, /* & */
-    {2, 2, 0, 0, 0}, /* ' */
-    {2, 4, 4, 4, 2}, /* ( */
-    {2, 1, 1, 1, 2}, /* ) */
-    {5, 2, 5, 0, 0}, /* * */
-    {0, 2, 7, 2, 0}, /* + */
-    {0, 0, 0, 2, 4}, /* , */
-    {0, 0, 7, 0, 0}, /* - */
-    {0, 0, 0, 0, 2}, /* . */
-    {1, 1, 2, 4, 4}, /* / */
-    {7, 5, 5, 5, 7}, /* 0 */
-    {2, 6, 2, 2, 7}, /* 1 */
-    {6, 1, 2, 4, 7}, /* 2 */
-    {6, 1, 2, 1, 6}, /* 3 */
-    {5, 5, 7, 1, 1}, /* 4 */
-    {7, 4, 6, 1, 6}, /* 5 */
-    {3, 4, 7, 5, 7}, /* 6 */
-    {7, 1, 2, 2, 2}, /* 7 */
-    {7, 5, 7, 5, 7}, /* 8 */
-    {7, 5, 7, 1, 6}, /* 9 */
-    {0, 2, 0, 2, 0}, /* : */
-    {0, 2, 0, 2, 4}, /* ; */
-    {1, 2, 4, 2, 1}, /* < */
-    {0, 7, 0, 7, 0}, /* = */
-    {4, 2, 1, 2, 4}, /* > */
-    {6, 1, 2, 0, 2}, /* ? */
-    {2, 5, 7, 4, 3}, /* @ */
-    {2, 5, 7, 5, 5}, /* A */
-    {6, 5, 6, 5, 6}, /* B */
-    {3, 4, 4, 4, 3}, /* C */
-    {6, 5, 5, 5, 6}, /* D */
-    {7, 4, 6, 4, 7}, /* E */
-    {7, 4, 6, 4, 4}, /* F */
-    {3, 4, 5, 5, 3}, /* G */
-    {5, 5, 7, 5, 5}, /* H */
-    {7, 2, 2, 2, 7}, /* I */
-    {1, 1, 1, 5, 2}, /* J */
-    {5, 5, 6, 5, 5}, /* K */
-    {4, 4, 4, 4, 7}, /* L */
-    {5, 7, 7, 5, 5}, /* M */
-    {6, 5, 5, 5, 5}, /* N */
-    {2, 5, 5, 5, 2}, /* O */
-    {6, 5, 6, 4, 4}, /* P */
-    {2, 5, 5, 7, 3}, /* Q */
-    {6, 5, 6, 5, 5}, /* R */
-    {3, 4, 2, 1, 6}, /* S */
-    {7, 2, 2, 2, 2}, /* T */
-    {5, 5, 5, 5, 7}, /* U */
-    {5, 5, 5, 5, 2}, /* V */
-    {5, 5, 7, 7, 5}, /* W */
-    {5, 5, 2, 5, 5}, /* X */
-    {5, 5, 2, 2, 2}, /* Y */
-    {7, 1, 2, 4, 7}, /* Z */
-    {6, 4, 4, 4, 6}, /* [ */
-    {7, 5, 5, 5, 7}, /* \ */
-    {3, 1, 1, 1, 3}, /* ] */
-    {2, 5, 0, 0, 0}, /* ^ */
-    {0, 0, 0, 0, 7}, /* _ */
-    {4, 2, 0, 0, 0}, /* ` */
-    {2, 5, 7, 5, 5}, /* a */
-    {6, 5, 6, 5, 6}, /* b */
-    {3, 4, 4, 4, 3}, /* c */
-    {6, 5, 5, 5, 6}, /* d */
-    {7, 4, 6, 4, 7}, /* e */
-    {7, 4, 6, 4, 4}, /* f */
-    {3, 4, 5, 5, 3}, /* g */
-    {5, 5, 7, 5, 5}, /* h */
-    {7, 2, 2, 2, 7}, /* i */
-    {1, 1, 1, 5, 2}, /* j */
-    {5, 5, 6, 5, 5}, /* k */
-    {4, 4, 4, 4, 7}, /* l */
-    {5, 7, 7, 5, 5}, /* m */
-    {6, 5, 5, 5, 5}, /* n */
-    {2, 5, 5, 5, 2}, /* o */
-    {6, 5, 6, 4, 4}, /* p */
-    {2, 5, 5, 7, 3}, /* q */
-    {6, 5, 6, 5, 5}, /* r */
-    {3, 4, 2, 1, 6}, /* s */
-    {7, 2, 2, 2, 2}, /* t */
-    {5, 5, 5, 5, 7}, /* u */
-    {5, 5, 5, 5, 2}, /* v */
-    {5, 5, 7, 7, 5}, /* w */
-    {5, 5, 2, 5, 5}, /* x */
-    {5, 5, 2, 2, 2}, /* y */
-    {7, 1, 2, 4, 7}, /* z */
-    {7, 5, 5, 5, 7}, /* { */
-    {2, 2, 2, 2, 2}, /* | */
-    {7, 5, 5, 5, 7}, /* } */
-    {0, 3, 6, 0, 0}, /* ~ */
+// The same Latin faces for every desktop, without a font lookup or disk cache.
+static const unsigned char fraunces[] = {
+#embed "fonts/fraunces.woff2"
+};
+static const unsigned char manrope[] = {
+#embed "fonts/manrope.woff2"
 };
 
-void partial_init(Partial *p) {
-    memset(p, 0, sizeof *p);
-}
+void partial_init(Partial *p) { memset(p, 0, sizeof *p); }
 
-static void finish_text(Partial *p) {
-    unsigned n = p->got < sizeof p->text - 1 ? p->got : sizeof p->text - 1;
-    memcpy(p->text, p->tmp, n);
-    p->text[n] = 0;
-}
-
-/* Stream protocol: 0..254 raw level; FF FF level=1.0; FF 01 len_lo len_hi
-   followed by UTF-8 bytes replaces the partial text. */
+// 00..FE = level, FF FF = maximum, FF 01 lo hi = UTF-8 replacement.
+// Consume oversized packets in full so their payload never becomes levels.
 void partial_feed(Partial *p, const unsigned char *data, size_t size) {
-    for (size_t i = 0; i < size; i++) {
-        unsigned char b = data[i];
-        if (p->state == 0) {
-            if (b == 0xff) p->state = 1;
-            else p->level = b / 255.f;
-        } else if (p->state == 1) {
-            if (b == 0xff) { p->level = 1.f; p->state = 0; }
-            else if (b == 1) p->state = 2;
-            else p->state = 0;
-        } else if (p->state == 2) {
-            p->len = b; p->state = 3;
-        } else if (p->state == 3) {
-            p->len |= (unsigned)b << 8;
-            if (p->len > sizeof p->tmp) p->len = sizeof p->tmp;
-            p->got = 0;
-            if (p->len == 0) { finish_text(p); p->state = 0; }
-            else p->state = 4;
-        } else if (p->state == 4) {
-            p->tmp[p->got++] = b;
-            if (p->got == p->len) { finish_text(p); p->state = 0; }
+  for (size_t i = 0; i < size; i++) {
+    unsigned char b = data[i];
+    switch (p->state) {
+    case 0:
+      if (b == 255)
+        p->state = 1;
+      else
+        p->level = b / 255.f;
+      break;
+    case 1:
+      if (b == 255)
+        p->level = 1.f;
+      p->state = b == 1 ? 2 : 0;
+      break;
+    case 2:
+      p->len = b;
+      p->state = 3;
+      break;
+    case 3:
+      p->len |= (unsigned)b << 8;
+      p->got = 0;
+      if (!p->len)
+        p->text[0] = 0;
+      p->state = p->len ? 4 : 0;
+      break;
+    case 4:
+      if (p->len < sizeof p->text)
+        p->tmp[p->got] = b;
+      if (++p->got == p->len) {
+        if (p->len < sizeof p->text) {
+          memcpy(p->text, p->tmp, p->len);
+          p->text[p->len] = 0;
         }
+        p->state = 0;
+      }
+      break;
     }
+  }
 }
 
-static void put_pixel(uint32_t *dst, uint32_t color, unsigned alpha) {
-    if (alpha == 0) return;
-    unsigned sr = ((color >> 16) & 255) * alpha / 255;
-    unsigned sg = ((color >> 8) & 255) * alpha / 255;
-    unsigned sb = (color & 255) * alpha / 255;
-    unsigned da = *dst >> 24;
-    unsigned dr = *dst & 255, dg = (*dst >> 8) & 255, db = (*dst >> 16) & 255;
-    unsigned inv = 255 - alpha;
-    unsigned oa = alpha + da * inv / 255;
-    unsigned or_ = sr + dr * inv / 255;
-    unsigned og = sg + dg * inv / 255;
-    unsigned ob = sb + db * inv / 255;
-    if (or_ > oa) or_ = oa;
-    if (og > oa) og = oa;
-    if (ob > oa) ob = oa;
-    *dst = (oa << 24) | (or_ << 16) | (og << 8) | ob;
+struct Caption {
+  FT_Library library;
+  FT_Face face;
+  hb_font_t *font;
+  hb_buffer_t *line;
+  int w, h, scale, limit, width, word, shift;
+  bool blood;
+  float changed;
+  char text[PARTIAL_CAPACITY];
+  uint8_t mask[];
+};
+
+void caption_free(Caption *c) {
+  if (!c)
+    return;
+  if (c->line)
+    hb_buffer_destroy(c->line);
+  if (c->font)
+    hb_font_destroy(c->font);
+  if (c->face)
+    FT_Done_Face(c->face);
+  if (c->library)
+    FT_Done_FreeType(c->library);
+  free(c);
 }
 
-static unsigned glyph_row(unsigned char ch, int row) {
-    if (ch < 32 || ch > 126) ch = '?';
-    if (ch >= 'a' && ch <= 'z') ch -= 32;
-    return FONT[ch - 32][row];
+Caption *caption_new(int w, int h, int scale, bool blood) {
+  if ((scale != 1 && scale != 2) || w < 48 * scale || w > 32768 ||
+      h < 16 * scale || h > 32768)
+    return NULL;
+  int limit = w - (w < 400 * scale ? w / 4 : 100 * scale);
+  if (limit > 1000 * scale)
+    limit = 1000 * scale;
+  Caption *c = calloc(1, sizeof *c + limit * 28 * scale);
+  if (!c)
+    return NULL;
+  c->w = w;
+  c->h = h;
+  c->scale = scale;
+  c->limit = limit;
+  c->blood = blood;
+  if (FT_Init_FreeType(&c->library) ||
+      FT_New_Memory_Face(c->library, blood ? fraunces : manrope,
+                         blood ? sizeof fraunces : sizeof manrope, 0, &c->face))
+    goto fail;
+  FT_Fixed weight = 650 << 16; // Manrope's only variable axis
+  if (!blood && FT_Set_Var_Design_Coordinates(c->face, 1, &weight))
+    goto fail;
+  int size = ((blood ? 21 : 19) - (w < 390 * scale ? 2 : 0)) * scale;
+  if (size > h - 3 * scale)
+    size = h - 3 * scale;
+  if (FT_Set_Pixel_Sizes(c->face, 0, size))
+    goto fail;
+  c->font = hb_ft_font_create_referenced(c->face);
+  c->line = hb_buffer_create();
+  if (!c->font || !hb_buffer_allocation_successful(c->line))
+    goto fail;
+  hb_ft_font_set_load_flags(c->font, FT_LOAD_NO_HINTING);
+  return c;
+fail:
+  caption_free(c);
+  return NULL;
 }
 
-void draw_partial_text(uint32_t *pixels, int w, int h, const char *text,
-                       uint32_t color, uint32_t bg, int scale) {
-    if (!pixels || !text || !*text || w < 8 || h < 8 || scale < 1) return;
-    size_t len = strlen(text);
-    int px = 2 * scale;
-    int advance = 4 * px;
-    int max_chars = (w - 4 * scale) / advance;
-    if (max_chars < 1) return;
-    const char *shown = text;
-    size_t shown_len = len;
-    if ((int)len > max_chars) {
-        shown_len = max_chars;
-        shown = text + len - shown_len;
+// Keep fractional advances (26.6) until positioning each grayscale bitmap.
+static void glyph(Caption *c, unsigned id, int x, int y) {
+  if (FT_Load_Glyph(c->face, id, FT_LOAD_RENDER | FT_LOAD_NO_HINTING))
+    return;
+  const FT_GlyphSlot g = c->face->glyph;
+  const FT_Bitmap *b = &g->bitmap;
+  if (b->pixel_mode != FT_PIXEL_MODE_GRAY)
+    return;
+  int left = (x + 32) / 64 + g->bitmap_left;
+  int baseline = 14 * c->scale + (c->face->size->metrics.y_ppem + 1) / 3;
+  int top = baseline - (y + 32) / 64 - g->bitmap_top;
+  for (int j = 0; j < (int)b->rows; j++) {
+    if (top + j < 0 || top + j >= 28 * c->scale)
+      continue;
+    for (int i = 0; i < (int)b->width; i++) {
+      if (left + i < 0 || left + i >= c->width)
+        continue;
+      uint8_t *a = &c->mask[(top + j) * c->width + left + i];
+      unsigned coverage = b->buffer[j * b->pitch + i];
+      *a += (255 - *a) * coverage / 255;
     }
-    int tw = (int)shown_len * advance - px;
-    int bar_h = 5 * px + 2 * scale;
-    int x0 = (w - tw) / 2;
-    int y0 = (h - bar_h) / 2;
-    int pad = 2 * scale;
-    for (int y = y0 - pad; y < y0 + 5 * px + pad; y++) {
-        if (y < 0 || y >= h) continue;
-        for (int x = x0 - pad; x < x0 + tw + pad; x++) {
-            if (x < 0 || x >= w) continue;
-            put_pixel(pixels + y * w + x, bg, 210);
+  }
+}
+
+static void layout(Caption *c) {
+  c->width = 0;
+  if (!*c->text)
+    return;
+  hb_buffer_reset(c->line);
+  hb_buffer_add_utf8(c->line, c->text, -1, 0, -1);
+  hb_buffer_set_direction(c->line, HB_DIRECTION_LTR);
+  hb_buffer_set_script(c->line, HB_SCRIPT_LATIN);
+  hb_buffer_set_language(c->line, hb_language_from_string("en", -1));
+  hb_shape(c->font, c->line, NULL, 0);
+  unsigned n;
+  const hb_glyph_info_t *info = hb_buffer_get_glyph_infos(c->line, &n);
+  const hb_glyph_position_t *pos = hb_buffer_get_glyph_positions(c->line, NULL);
+  if (!n || !info || !pos || !hb_buffer_allocation_successful(c->line))
+    return;
+
+  // Fit the newest whole words. For an overlong identifier, keep its tail
+  // starting at a complete glyph cluster, never in the middle of a byte
+  // sequence.
+  const int pad = 2 * c->scale * 64, budget = c->limit * 64 - 2 * pad;
+  int advance = 0;
+  for (unsigned i = 0; i < n; i++)
+    advance += pos[i].x_advance;
+  unsigned first = 0;
+  int prefix = 0;
+  unsigned ellipsis = FT_Get_Char_Index(c->face, 0x2026);
+  if (advance > budget) {
+    prefix = hb_font_get_glyph_h_advance(c->font, ellipsis);
+    if (prefix > budget / 2)
+      prefix = 0;
+    while (first < n &&
+           (advance + prefix > budget ||
+            (first && info[first].cluster == info[first - 1].cluster)))
+      advance -= pos[first++].x_advance;
+    if (first == n)
+      return;
+    if (c->text[info[first].cluster - 1] != ' ') {
+      for (unsigned i = first; i + 1 < n; i++) {
+        if (c->text[info[i].cluster] == ' ') {
+          while (first <= i)
+            advance -= pos[first++].x_advance;
+          break;
         }
+      }
     }
-    int x = x0;
-    for (size_t i = 0; i < shown_len; i++, x += advance) {
-        unsigned char ch = (unsigned char)shown[i];
-        for (int row = 0; row < 5; row++) {
-            unsigned bits = glyph_row(ch, row);
-            for (int col = 0; col < 3; col++) {
-                if (!(bits & (1u << (2 - col)))) continue;
-                for (int yy = 0; yy < px; yy++)
-                    for (int xx = 0; xx < px; xx++) {
-                        int gx = x + col * px + xx;
-                        int gy = y0 + row * px + yy;
-                        if (gx >= 0 && gx < w && gy >= 0 && gy < h)
-                            put_pixel(pixels + gy * w + gx, color, 245);
-                    }
-            }
-        }
-    }
+  }
+  if (advance <= 0 || advance + prefix > budget)
+    return;
+  c->width = (advance + prefix + 2 * pad + 63) / 64;
+  memset(c->mask, 0, c->width * 28 * c->scale);
+  if (prefix)
+    glyph(c, ellipsis, pad, 0);
+  int pen = pad + prefix;
+  c->word = pen / 64;
+  for (unsigned i = first; i < n; i++) {
+    glyph(c, info[i].codepoint, pen + pos[i].x_offset, pos[i].y_offset);
+    pen += pos[i].x_advance;
+    if (c->text[info[i].cluster] == ' ')
+      c->word = pen / 64;
+  }
+}
+
+void caption_draw(Caption *c, uint32_t *pixels, const char *text, float time) {
+  if (!c || !pixels || !text)
+    return;
+  size_t n = strlen(text);
+  // The driver sends a bounded byte suffix, possibly starting inside a rune.
+  if (n >= sizeof c->text)
+    text += n - (sizeof c->text - 1);
+  while ((*text & 0xc0) == 0x80 || *text == ' ')
+    text++;
+  n = strlen(text);
+  while (n && text[n - 1] == ' ')
+    n--;
+  if (strlen(c->text) != n || memcmp(c->text, text, n)) {
+    memcpy(c->text, text, n);
+    c->text[n] = 0;
+    int previous = c->width;
+    layout(c);
+    c->changed = time;
+    c->shift = previous ? (c->width - previous) / 2 : 0;
+    int bound = 28 * c->scale;
+    if (bound > (c->limit - c->width) / 2)
+      bound = (c->limit - c->width) / 2;
+    if (c->shift > bound)
+      c->shift = bound;
+    if (c->shift < -bound)
+      c->shift = -bound;
+  }
+  if (!c->width)
+    return;
+  float age = fmaxf(0, time - c->changed);
+  float u = fminf(1, age / .18f);
+  int left =
+      (c->w - c->width) / 2 + lroundf(c->shift * (1 - u * u * (3 - 2 * u)));
+  lb_caption(pixels, c->w * c->h, c->mask, c->width * 28 * c->scale, c->w, c->h,
+             c->scale, c->width, c->word, left, c->blood, time, age);
 }

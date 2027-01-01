@@ -11,7 +11,7 @@ cp LICENSE "$bundle/"
 bash runtime/stage.sh "$bundle/runtime" --runtime-only
 cp .build/blood-sdk/{LICENSE,THIRD-PARTY-NOTICES.md,UNICODE-LICENSE.txt} \
    "$bundle/runtime/licenses/"
-cp packaging/github/NOTICE "$bundle/runtime/licenses/"
+cp packaging/github/NOTICE overlay/FONT-LICENSE.txt "$bundle/runtime/licenses/"
 cp 71-lulabye-npu.rules packaging/github/install.sh "$bundle/"
 cp packaging/github/{models,model_manifest}.py quality/{acoustic_graph,electra_graph,context,lexicon}.py "$bundle/tools/"
 if find "$bundle" \( -type l -o -name '*.blob' -o -name '*.onnx' -o -name '*.msgpack' -o -name context -o -name vocab.txt -o -name tokens.txt \) -print | grep .; then

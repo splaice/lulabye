@@ -4,8 +4,8 @@ pkgver=@PKGVER@
 pkgrel=@PKGREL@
 pkgdesc='Blood offline English dictation for Omarchy with direct Intel NPU inference'
 arch=(x86_64)
-license=('MIT' 'LicenseRef-NVIDIA-NGC' 'Apache-2.0')
-depends=(omarchy glibc libgcc json-c intel-npu-driver level-zero-loader
+license=('MIT' 'LicenseRef-NVIDIA-NGC' 'Apache-2.0' 'OFL-1.1')
+depends=(omarchy glibc libgcc json-c freetype2 harfbuzz intel-npu-driver level-zero-loader
          libsndfile wayland pipewire-audio wl-clipboard wtype libnotify bash coreutils
          grep ffmpeg alsa-utils)
 options=('!debug' '!lto' '!strip')
@@ -34,5 +34,5 @@ package() {
   ln -s ../../share/lulabye/vocabulary.toml "$lib/vocabulary.toml"
   touch "$lib/packaged"
   install -Dm644 71-lulabye-npu.rules "$pkgdir/usr/lib/udev/rules.d/71-lulabye-npu.rules"
-  install -m644 NOTICE LULABYE-LICENSE BLOOD-LICENSE UNICODE-LICENSE.txt THIRD-PARTY-NOTICES.md "$notices/"
+  install -m644 NOTICE LULABYE-LICENSE BLOOD-LICENSE FONT-LICENSE.txt UNICODE-LICENSE.txt THIRD-PARTY-NOTICES.md "$notices/"
 }

@@ -1,4 +1,4 @@
 Package {
     name: "overlay"
-    ffi: Ffi { symbols: ["lb_paint"] }
+    ffi: Ffi { symbols: ["lb_paint", "lb_caption"] }
 }

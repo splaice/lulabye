@@ -32,6 +32,11 @@ fn blend(a: u32,b: u32,k: f32) -> u32 {
     let g = ((a&0xff00)*(256-f)+(b&0xff00)*f)>>8
     (rb&0xff00ff)|(g&0xff00)
 }
+fn over(prev: u32, color: u32, alpha: f32) -> u32 {
+    let a = (256.0*unit(alpha)).to_u32()
+    let opacity = (255*a+(prev>>24)*(256-a))>>8
+    (opacity<<24)|blend(prev,color,alpha)
+}
 fn dot(c: Canvas, mut buf: [u32], x: i32,y: i32,color: u32,alpha: f32) {
     if x<0 || x>=c.w || y<0 || y>=c.h || alpha<0.004 { return }
     if c.flow && (y<c.h/2 || (x>=c.band && x<c.w-c.band && y<c.h-c.h/10)) { return }
@@ -43,10 +48,7 @@ fn dot(c: Canvas, mut buf: [u32], x: i32,y: i32,color: u32,alpha: f32) {
         else { return }
     } else if y>=c.base { pos=(y-c.base+c.band)*c.w+x }
     let i = pos.to_u64()
-    let prev = buf[i]
-    let a = (256.0*unit(alpha)).to_u32()
-    let opacity = (255*a+(prev>>24)*(256-a))>>8
-    buf[i] = (opacity<<24)|blend(prev,color,alpha)
+    buf[i] = over(buf[i],color,alpha)
 }
 fn bead(c: Canvas, mut buf: [u32], x: f32,y: f32,r: f32,stretch: f32,color: u32,power: f32) {
     if r<=0.0 || power<=0.0 { return }

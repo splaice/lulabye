@@ -1,4 +1,4 @@
-// Wayland protocol and Hyprland geometry. Blood owns all frame generation.
+// Wayland and Hyprland geometry. Blood composites the strips and text masks.
 #define _GNU_SOURCE
 #include "layer.h"
 #include "render.h"
@@ -209,19 +209,24 @@ static float demo(float t) {
   float p = 0.5f + 0.5f * sinf(10 * t + 1.4f * sinf(6 * t));
   return p * p;
 }
+static Caption *new_caption(void) {
+  return caption_new(strips[1].w, strips[1].h, dim[4], dim[5]);
+}
 static int frames(const char *demo_text) {
   layout(800, 440, 1);
   uint32_t *buf = calloc(pixels, 4), *frame = calloc(800 * 440, 4);
   if (!buf || !frame)
+    return 1;
+  Caption *caption = demo_text ? new_caption() : NULL;
+  if (demo_text && !caption)
     return 1;
   for (int i = 0; i < 150; i++) {
     float t = i / 30.f;
     if (!lb_paint(buf, pixels, dim, 6, palette, 3, seed, t, demo(t),
                   fminf(1, fmaxf(0, (t - 4.55f) / .4f))))
       return 1;
-    if (demo_text && *demo_text)
-      draw_partial_text(buf + strips[1].offset, strips[1].w, strips[1].h,
-                        demo_text, 0xfff4e8, 0x1a1715, dim[4]);
+    if (t < 4.55f)
+      caption_draw(caption, buf + strips[1].offset, demo_text, t);
     for (int j = 0; j < 800 * 440; j++)
       frame[j] = 0xff161618;
     for (int k = 0; k < 4; k++) {
@@ -237,6 +242,7 @@ static int frames(const char *demo_text) {
     if (fwrite(frame, 4, 800 * 440, stdout) != 800 * 440)
       return 1;
   }
+  caption_free(caption);
   free(frame);
   free(buf);
   return 0;
@@ -301,8 +307,12 @@ static int show(bool demo_mode, const char *demo_text) {
   int index = 0;
   Partial partial;
   partial_init(&partial);
-  if (demo_text && *demo_text) {
-    strncpy(partial.text, demo_text, sizeof partial.text - 1);
+  Caption *caption = new_caption();
+  if (demo_text) {
+    size_t n = strlen(demo_text);
+    if (n >= sizeof partial.text)
+      demo_text += n - (sizeof partial.text - 1);
+    strcpy(partial.text, demo_text);
   }
   for (;;) {
     double current = now();
@@ -333,10 +343,9 @@ static int show(bool demo_mode, const char *demo_text) {
       if (!lb_paint(mem + index * pixels, pixels, dim, 6, palette, 3, seed, t,
                     voice, stop < 0 ? 0 : (t - stop) / .34f))
         return 1;
-      if (partial.text[0] && stop < 0)
-        draw_partial_text(mem + index * pixels + strips[1].offset,
-                          strips[1].w, strips[1].h, partial.text,
-                          0xfff4e8, 0x1a1715, dim[4]);
+      if (stop < 0)
+        caption_draw(caption, mem + index * pixels + strips[1].offset,
+                     partial.text, t);
       for (int i = 0; i < 4; i++) {
         struct strip *q = strips + i;
         q->buf[index].busy = true;
@@ -355,6 +364,7 @@ static int show(bool demo_mode, const char *demo_text) {
       break;
   }
 finish:
+  caption_free(caption);
   wl_display_disconnect(display);
   munmap(mem, bytes);
   return 0;

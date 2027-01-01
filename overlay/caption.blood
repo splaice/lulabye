@@ -1,0 +1,123 @@
+namespace overlay
+
+// Coordinates for the moving accents are logical pixels. The glyph mask and
+// strip are already at buffer resolution. No screen sampling is needed.
+fn glint(c: Canvas, mut buf: [u32], x: f32, y: f32, r: f32, color: u32) {
+    bead(c,mut buf,x,y,r*1.7,1.0,color,0.22)
+    bead(c,mut buf,x,y,r*0.36,2.8,color,0.96)
+    bead(c,mut buf,x,y,r*0.44,0.27,color,0.96)
+    bead(c,mut buf,x,y,1.6,1.0,0xfffbee,1.0)
+}
+
+fn stardrift(c: Canvas, mut buf: [u32], x: f32, end: f32, y: f32, t: f32) {
+    for i in 0..80 {
+        let f=t*0.55+rnd(310,i)
+        let life=f-std.f32.floor(f)
+        let k=std.f32.sin(3.14159*life)
+        let r=rnd(411,i)
+        let dx=5.0+life*(21.0+29.0*r)
+        let px=if i%2==0 { x-dx } else { end+dx }
+        let py=y+(rnd(512,i)-0.5)*28.0*k+5.0*std.f32.sin(i.to_f32()+4.0*t)
+        let color=if i%5==0 { 0xb5f1eau32 } else { 0xffe2a8u32 }
+        bead(c,mut buf,px,py,0.9+1.75*r*r,1.0,color,k)
+    }
+    glint(c,mut buf,end+13.0,y,7.0+2.0*std.f32.sin(t*7.0),0xffdf9b)
+    glint(c,mut buf,x-14.0,y+2.0,4.0+std.f32.sin(t*6.0),0xc0eee5)
+}
+
+fn droplet(c: Canvas, mut buf: [u32], x: f32, y: f32, r: f32) {
+    bead(c,mut buf,x,y,r*2.6,1.0,0xff0926,0.32)
+    bead(c,mut buf,x,y,r*1.35,1.16,0xeb082e,1.0)
+    bead(c,mut buf,x,y+r*0.19,r*1.02,1.07,0x87001b,0.92)
+    bead(c,mut buf,x-r*0.28,y-r*0.42,r*0.48,1.0,0xffdfd5,1.0)
+}
+
+fn capillary(c: Canvas, mut buf: [u32], x: f32, end: f32, y: f32, t: f32) {
+    let level=y+13.0
+    let length=end+9.0-x
+    for i in 0..(length*c.scale).to_u64() {
+        let z=i.to_f32()/c.scale
+        let p=z/length
+        let py=level+0.55*std.f32.sin(z*0.095+t*4.0)+0.33*std.f32.sin(z*0.14-t*5.0)
+        let color=blend(0xb81229,0xff6472,p)
+        let iy=(py*c.scale).to_i32()
+        for j in 0..5 {
+            let row=iy+j.to_i32()-2
+            let d=std.f32.abs(row.to_f32()+0.5-py*c.scale)
+            dot(c,mut buf,(x*c.scale).to_i32()+i.to_i32(),row,color,
+                unit(0.5+0.74*c.scale-d)*ease(p*2.0))
+        }
+    }
+    let phase=t*1.24-std.f32.floor(t*1.24)
+    let fall=ease((phase-0.65)/0.34)
+    let distance=std.f32.max(0.0,c.h.to_f32()/c.scale-level-6.0)
+    droplet(c,mut buf,end+8.0,level+1.0+fall*distance,2.3+1.6*ease(phase/0.68)-fall)
+    if phase>0.82 { droplet(c,mut buf,end+8.0,level,1.4) }
+    for i in 0..4 {
+        droplet(c,mut buf,x-7.0-i.to_f32()*4.0,y+8.0-rnd(701,i)*14.0,
+            if i==1 { 2.0f32 } else { 1.0f32 })
+    }
+}
+
+// Blend directly into the bottom strip. The soft shadow sits behind the
+// entire line so that opaque letters retain contrast over arbitrary windows.
+@export("lb_caption")
+pub fn caption(mut buf: [u32], mask: [u8], w: i32, h: i32, scale: i32,
+               width: i32, word: i32, left: i32, blood: i32, t: f32, age: f32) -> u64 {
+    if w<1 || h<1 || w>32768 || h>32768 || scale<1 || scale>2 ||
+       width<1 || width>w || word<0 || word>width || left<0 || left>w-width ||
+       buf.len()!=(w*h).to_u64() || mask.len()!=(width*28*scale).to_u64() ||
+       !(t>=0.0 && t<=126.0 && age>=0.0 && age<=126.0) { return 0 }
+    let s=scale.to_f32()
+    let c=Canvas { w:w,h:h,band:h,base:h,scale:s,flow:false }
+    let inset=if blood!=0 {35*scale} else {22*scale}
+    let middle=if h<28*scale {h/2} else {h-std.num.min(h/2+2*scale,inset)}
+    let y=middle.to_f32()/s
+    let x=left.to_f32()/s
+    let end=(left+width).to_f32()/s
+    let arrival=1.0-ease(age/0.52)
+    let shadow=if blood!=0 {0x140912u32} else {0x100e17u32}
+    for j in 0..(40*scale).to_u64() {
+        let dy=j.to_i32()-20*scale
+        let row=middle+dy
+        if row<0 || row>=h { continue }
+        let v=(dy.to_f32()+0.5)/s
+        let opacity=0.87*ease((20.0-std.f32.abs(v))/11.0)
+        // Only the caps need a radial falloff. The center is one contiguous
+        // span in this strip, with constant opacity across each row.
+        let start=(row*w+left).to_u64()
+        for i in start..(start+width.to_u64()) {
+            buf[i]=over(buf[i],shadow,opacity)
+        }
+        for i in 0..(20*scale).to_u64() {
+            let r=std.f32.sqrt(sq(v)+sq((i.to_f32()+0.5)/s))
+            let a=0.87*ease((20.0-r)/11.0)
+            dot(c,mut buf,left-1-i.to_i32(),row,shadow,a)
+            dot(c,mut buf,left+width+i.to_i32(),row,shadow,a)
+        }
+    }
+    if blood!=0 {
+        if h>=28*scale { capillary(c,mut buf,x,end,y,t) }
+    } else { stardrift(c,mut buf,x,end,y,t) }
+    for j in 0..(28*scale).to_u64() {
+        let py=middle+j.to_i32()-14*scale
+        let v=j.to_f32()/(28.0*s)
+        let paper=if blood!=0 { blend(0xfff8e9,0xffadaf,ease((v-0.55)/0.44)) } else { 0xfff8e9 }
+        let accent=if blood!=0 { blend(0xfff8e9,0xff697e,ease((v-0.32+arrival*0.22)/0.68)) } else { 0xffdf9b }
+        for i in 0..width.to_u64() {
+            let k=j*width.to_u64()+i
+            let a=mask[k]
+            if a==0 { continue }
+            let px=left+i.to_i32()
+            let active=i.to_i32()>=word
+            // A deterministic sample of the incoming glyphs attracts grains.
+            if blood==0 && active && arrival>0.0 && a>144 && k%((4*scale*scale).to_u64())==0 {
+                let dx=arrival*(rnd(608,k)*39.0-8.0)
+                let dy=arrival*(rnd(712,k)*29.0-16.0)
+                bead(c,mut buf,px.to_f32()/s+dx,py.to_f32()/s+dy,1.4,1.0,accent,0.86*arrival)
+            }
+            dot(c,mut buf,px,py,if active {accent} else {paper},a.to_f32()/255.0)
+        }
+    }
+    1
+}

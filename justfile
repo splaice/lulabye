@@ -97,7 +97,8 @@ dust:
     wayland-scanner private-code layer.xml .build/layer.c
     cc -c .build/layer.c -o .build/layer.o
     cd overlay && ../.build/blood-sdk/blood check && ../.build/blood-sdk/blood lint && ../.build/blood-sdk/blood build overlay --release --emit staticlib --emit-header ../.build/render.h -o ../.build/render.a
-    cc -std=c11 -O2 -Wall -I.build overlay/wayland.c overlay/text.c .build/layer.o .build/render.a -lwayland-client -ljson-c -lm -o lulabye-dust
+    cc -std=c23 -O2 -Wall -Wextra -I.build $(pkg-config --cflags freetype2 harfbuzz) -c overlay/text.c -o .build/text.o
+    cc -std=c11 -O2 -Wall -I.build overlay/wayland.c .build/text.o .build/layer.o .build/render.a -lwayland-client -ljson-c $(pkg-config --libs freetype2 harfbuzz) -lm -o lulabye-dust
 
 version:
     @packaging/version.sh --pkgversion
@@ -122,16 +123,28 @@ test-dust: dust
     set -eu
     cc -O2 -I.build overlay/test.c .build/render.a -lm -o .build/test-render
     .build/test-render
-    cc -O2 -Ioverlay overlay/test_text.c overlay/text.c -lm -o .build/test-text
+    cc -O2 -Wall -Wextra -I.build overlay/test_text.c .build/text.o .build/render.a $(pkg-config --libs freetype2 harfbuzz) -lm -o .build/test-text
     .build/test-text
     wayland-scanner server-header layer.xml .build/layer-server.h
     cc -Wall -Wextra -I.build test_dust.c .build/layer.o -lwayland-server -o .build/test-dust
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
-    printf '%b\n' '#!/bin/bash' 'if [[ "$2" == activewindow ]]; then echo \x27{"monitor":2,"at":[2660,60],"size":[2300,1440]}\x27; else echo \x27[{"id":2,"scale":1.5,"x":2560,"y":0,"name":"DP-2","width":3840,"height":2160}]\x27; fi' > "$tmp/hyprctl"
+    cat > "$tmp/hyprctl" <<'EOF'
+    #!/bin/bash
+    if [[ "$2" == activewindow ]]; then
+      echo '{"monitor":2,"at":[2660,60],"size":[2300,1440]}'
+    elif [[ "$TEST_SCALE" == 1 ]]; then
+      echo '[{"id":2,"scale":1,"x":2560,"y":0,"name":"DP-2","width":2560,"height":1440}]'
+    else
+      echo '[{"id":2,"scale":1.5,"x":2560,"y":0,"name":"DP-2","width":3840,"height":2160}]'
+    fi
+    EOF
     chmod +x "$tmp/hyprctl"
-    LULABYE_ANIMATION=dust PATH="$tmp:$PATH" .build/test-dust
-    LULABYE_ANIMATION=blood PATH="$tmp:$PATH" .build/test-dust
+    for scale in 1 1.5; do
+      for style in dust blood; do
+        TEST_SCALE="$scale" LULABYE_ANIMATION="$style" PATH="$tmp:$PATH" .build/test-dust
+      done
+    done
     unset LULABYE_ANIMATION
     export XDG_CONFIG_HOME="$tmp"
     mkdir "$tmp/lulabye"
