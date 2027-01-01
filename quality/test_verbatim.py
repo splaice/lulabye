@@ -29,28 +29,34 @@ class RuntimeFixture(unittest.TestCase):
             'printf "0 4000\\n"\n'
         )
         vad.chmod(0o700)
+        partial = self.root / "fastconformer/partial"
+        partial.write_text('#!/bin/sh\ncat >/dev/null\nexit 1\n')
+        partial.chmod(0o700)
 
-    def run_app(self, *args, style="email"):
+    def run_app(self, *args, style="email", extra_env=None):
+        env = dict(
+            HOME=str(self.root),
+            PATH=f"{self.root}:/usr/bin",
+            LANG="C.UTF-8",
+            LULABYE_STYLE=style,
+            LULABYE_MODE="fast",
+            LULABYE_CONFIG=str(self.root / "vocabulary.toml"),
+        )
+        if extra_env:
+            env.update(extra_env)
         return subprocess.run(
             [self.app, *args],
             capture_output=True,
             text=True,
-            env=dict(
-                HOME=str(self.root),
-                PATH=f"{self.root}:/usr/bin",
-                LANG="C.UTF-8",
-                LULABYE_STYLE=style,
-                LULABYE_MODE="fast",
-                LULABYE_CONFIG=str(self.root / "vocabulary.toml"),
-            ),
+            env=env,
             timeout=5,
             check=False,
         )
 
-    def replay(self, text, *args, style="email"):
+    def replay(self, text, *args, style="email", extra_env=None):
         path = self.root / "words"
         path.write_text(text + "\n")
-        return self.run_app("file", path, *args, style=style)
+        return self.run_app("file", path, *args, style=style, extra_env=extra_env)
 
 
 class Verbatim(RuntimeFixture):

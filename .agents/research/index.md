@@ -10,3 +10,7 @@
 - [M006 · VAD prototype and evaluation](mandates/M006-vad-prototype.md) · approved 2026-12-31
 - [M007 · VAD refinement](mandates/M007-vad-refinement.md) · approved 2026-12-31
 - [M008 · VAD production integration](mandates/M008-vad-integration.md) · approved 2026-12-31
+- [M009 · Overlay text display prototype](mandates/M009-overlay-text.md) · approved 2026-12-31
+- [M010 · Live partial-text implementation research findings](findings/M010-partial-text-research.md) · options measured; NPU option chosen
+- [M011 · NPU partial-text options 1/2 findings](findings/M011-npu-partial-text.md) · option 1 chosen and implemented in M012; option 2 too expensive/coarse
+- [M012 · NPU partial worker prototype findings](findings/M012-partial-text.md) · complete; mainline live partial text default-on; full matrix passes all G002/G003 gates

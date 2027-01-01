@@ -313,6 +313,7 @@ fn spawn_common(program: str, kind: u64, arg: str, budget: bool, graph_fd: i32,
     let context_c = if context_dir != "" { path_c(context_dir) } else { c"" }
     let graph_c = if graph_fd >= 0 { path_c(std.text.show(graph_fd)) } else { c"" }
     let trim_c = if trim != "" { path_c(trim) } else { c"" }
+    let pass1_c = if pass1 >= 0 { path_c(std.text.show(pass1)) } else { c"" }
     let unset_cs: Vec<std.ffi.CStr> = []
     if kind == 0 || kind == 1 {
         for pair in std.sys.Env.vars() {
@@ -365,6 +366,10 @@ fn spawn_common(program: str, kind: u64, arg: str, budget: bool, graph_fd: i32,
             let _ = Runtime.setenv(c"LULABYE_CONTEXT", context_c, 1)
         }
         if trim != "" { let _ = Runtime.setenv(c"LULABYE_VAD_TRIM", trim_c, 1) }
+        if kind == 2 && pass1 >= 0 { let _ = Runtime.setenv(c"LULABYE_LEVEL_FD", pass1_c, 1) }
+        if kind == 9 {
+            let _ = Runtime.execl1(program_c, program_c, c"", 0)
+        }
         if kind == 0 || kind == 6 {
             let _ = Runtime.execl3(program_c, program_c, c"file", arg_c, c"--raw", 0)
         } else if kind == 8 {
@@ -418,6 +423,106 @@ fn spawn_vad_edges(program: str, path: str, pass_audio: i32, graph_fd: i32) -> O
 fn spawn_vad_stream(program: str, graph_fd: i32) -> Option<Worker>
     needs { Runtime, DriverFile, std.sys.Env, std.mem.Arena } {
     spawn_common(program, 1, "stream", true, graph_fd, "", graph_fd, -1, true, true, 1, -1, "")
+}
+
+fn spawn_partial(program: str, graph_fd: i32) -> Option<Worker>
+    needs { Runtime, DriverFile, std.sys.Env, std.mem.Arena } {
+    spawn_common(program, 1, "stream", true, graph_fd, "", graph_fd, -1, true, true, 1, -1, "")
+}
+
+fn spawn_overlay(program: str) -> Option<Worker>
+    needs { Runtime, DriverFile, std.sys.Env, std.mem.Arena } {
+    spawn_common(program, 9, "", false, -1, "", -1, -1, true, false, 0, -1, "")
+}
+
+fn env_value(name: str) -> str needs { std.sys.Env } {
+    match std.sys.Env.var(name) {
+        .Some(v) => v
+        .None => ""
+    }
+}
+
+fn pump_partial(mut jobs: Vec<Worker>, audio_fd: i32, start_sent: u64, current: u64) -> Option<u64>
+    needs { Runtime } {
+    let sent = start_sent
+    let chunk: [u8; 16384] = [0; 16384]
+    while sent < current {
+        let want = if current - sent < 16384 { current - sent } else { 16384 }
+        let got = Runtime.pread(audio_fd, mut chunk, want, (44 + sent).to_i64())
+        if got <= 0 { return .None }
+        let n = got.to_u64()
+        for i in 0..jobs.len() {
+            if !child_alive(mut jobs[i]) { return .None }
+            if jobs[i].in_fd < 0 { return .None }
+            let wrote = Runtime.write(jobs[i].in_fd, chunk[0..n], n)
+            if wrote != n.to_i64() { return .None }
+        }
+        sent = sent + n
+    }
+    .Some(sent)
+}
+
+fn write_partial_log(fd: i32, data: [u8]) -> bool needs { DriverFile } {
+    if fd < 0 { return true }
+    let off: u64 = 0
+    while off < data.len() {
+        let n = DriverFile.write(fd, data[off..data.len()])
+        if n <= 0 { return false }
+        off = off + n.to_u64()
+    }
+    true
+}
+
+fn write_overlay_text(fd: i32, line: [u8]) -> bool needs { Runtime } {
+    if fd < 0 { return true }
+    let start = if line.len() > 250 { line.len() - 250 } else { 0 }
+    let size = line.len() - start
+    let frame: Vec<u8> = []
+    frame.push(255)
+    frame.push(1)
+    frame.push((size & 255).to_u8())
+    frame.push(((size >> 8) & 255).to_u8())
+    for i in start..line.len() { frame.push(line[i]) }
+    write_fd_bytes(fd, frame)
+}
+
+fn drain_partial(mut jobs: Vec<Worker>, mut buf: Vec<u8>, log_fd: i32, overlay_fd: i32) -> bool
+    needs { Runtime, DriverFile, std.mem.Arena } {
+    if jobs.len() == 0 || jobs[0].out_fd < 0 { return true }
+    if !poll_ready(jobs[0].out_fd, 0) { return true }
+    let read_buf: [u8; 4096] = [0; 4096]
+    let n = Runtime.read(jobs[0].out_fd, mut read_buf, 4096)
+    if n <= 0 { return false }
+    for i in 0..n.to_u64() { buf.push(read_buf[i]) }
+    if buf.len() > 65536 { return false }
+    let newline: i64 = -1
+    for i in 0..buf.len() {
+        if buf[i] == 10 { newline = i.to_i64(); break }
+    }
+    while newline >= 0 {
+        let at = newline.to_u64()
+        let line: Vec<u8> = []
+        for i in 0..at { line.push(buf[i]) }
+        line.push(10)
+        if at >= 8 {
+            let prefix = "partial "
+            let matches = for i in 0..8 {
+                if buf[i] != prefix.byte(i) { break false }
+            } else { true }
+            if matches {
+                let _ = write_overlay_text(overlay_fd, buf[8..at])
+            }
+        }
+        if !write_partial_log(log_fd, line) { return false }
+        let rest: Vec<u8> = []
+        for i in at + 1..buf.len() { rest.push(buf[i]) }
+        buf = rest
+        newline = -1
+        for i in 0..buf.len() {
+            if buf[i] == 10 { newline = i.to_i64(); break }
+        }
+    }
+    true
 }
 
 fn trim_string(args: RunArgs) -> str {
@@ -1253,8 +1358,26 @@ fn capture(app: App, mut args: RunArgs, gate_fd: i32) -> bool
     if Runtime.lseek(audio_fd, 44, 0) != 44 { return false }
     let warm: Vec<Worker> = []
     defer { cleanup_workers(mut warm) }
+    let overlay_jobs: Vec<Worker> = []
+    let overlay_fd: i32 = -1
+    if args.command != "stop" && env_value("WAYLAND_DISPLAY") != "" &&
+       env_value("LULABYE_NO_DUST") == "" {
+        let overlay_prog = std.path.join(app.root, "lulabye-dust")
+        if path_exists(overlay_prog) {
+            match spawn_overlay(overlay_prog) {
+                .Some(w) => {
+                    let mut_w = w
+                    mut_w.name = "overlay".clone()
+                    overlay_fd = mut_w.in_fd
+                    overlay_jobs.push(mut_w)
+                }
+                .None => {}
+            }
+        }
+    }
+    defer { cleanup_workers(mut overlay_jobs) }
     let record_prog = std.path.join(app.root, "record")
-    let record_opt = spawn_common(record_prog, 2, args.command, false, -1, "", -1, -1, true, false, 2, audio_fd, "")
+    let record_opt = spawn_common(record_prog, 2, args.command, false, -1, "", overlay_fd, -1, true, false, 2, audio_fd, "")
     if record_opt is .None { return false }
     let mut_rec = record_opt ?? Worker {
         name: "record", pid: -1, in_fd: -1, out_fd: -1, err_fd: -1, exited: true, exit_code: 1
@@ -1290,8 +1413,40 @@ fn capture(app: App, mut args: RunArgs, gate_fd: i32) -> bool
         }
     }
     defer { cleanup_workers(mut vad_jobs) }
+    let partial_jobs: Vec<Worker> = []
+    let partial_log: i32 = -1
+    let partial_active = false
+    let partial_buf: Vec<u8> = []
+    if args.command != "stop" && env_value("LULABYE_PARTIAL") != "0" {
+        let partial_program = std.path.join(app.root, std.path.join("fastconformer", "partial"))
+        if path_exists(partial_program) {
+            match spawn_partial(partial_program, gate_fd) {
+                .Some(w) => {
+                    let mut_w = w
+                    mut_w.name = "partial".clone()
+                    if mut_w.in_fd >= 0 && Runtime.fcntl(mut_w.in_fd, 4, 2048) >= 0 {
+                        partial_jobs.push(mut_w)
+                        partial_active = true
+                    } else {
+                        child_kill(mut mut_w)
+                    }
+                }
+                .None => {}
+            }
+        }
+        let log_path = env_value("LULABYE_PARTIAL_LOG")
+        if partial_active && log_path != "" {
+            let opened = DriverFile.open(path_c(log_path), 577, 384)
+            if opened >= 0 { partial_log = opened }
+        }
+    }
+    defer {
+        cleanup_workers(mut partial_jobs)
+        if partial_log >= 0 { let _ = DriverFile.close(partial_log) }
+    }
     let sent: u64 = 0
     let sent_vad: u64 = 0
+    let sent_partial: u64 = 0
     let stream_mode = false
     let stream_broken = false
     let ready: i32 = -2
@@ -1309,6 +1464,21 @@ fn capture(app: App, mut args: RunArgs, gate_fd: i32) -> bool
                 .Some(value) => { sent_vad = value }
                 .None => { return false }
             }
+        }
+        if partial_active && current > sent_partial {
+            match pump_partial(mut partial_jobs, audio_fd, sent_partial, current) {
+                .Some(value) => { sent_partial = value }
+                .None => {
+                    cleanup_workers(mut partial_jobs)
+                    partial_jobs.clear()
+                    partial_active = false
+                }
+            }
+        }
+        if partial_active && !drain_partial(mut partial_jobs, mut partial_buf, partial_log, overlay_fd) {
+            cleanup_workers(mut partial_jobs)
+            partial_jobs.clear()
+            partial_active = false
         }
         if warm.len() > 0 && !stream_broken {
             if !stream_mode && current >= 528000 {
@@ -1341,6 +1511,20 @@ fn capture(app: App, mut args: RunArgs, gate_fd: i32) -> bool
     let size = size_i.to_u64()
     let header = wav_header(size.to_u32())
     if Runtime.pwrite(audio_fd, header, 44, 0) != 44 { return false }
+    if partial_active {
+        let _ = drain_partial(mut partial_jobs, mut partial_buf, partial_log, overlay_fd);
+        cleanup_workers(mut partial_jobs)
+        partial_jobs.clear()
+        partial_active = false
+    }
+    if overlay_fd >= 0 {
+        let clear: Vec<u8> = [255, 1, 0, 0]
+        let _ = write_fd_bytes(overlay_fd, clear)
+        if overlay_jobs.len() > 0 && overlay_jobs[0].in_fd >= 0 {
+            let _ = Runtime.close(overlay_jobs[0].in_fd)
+            overlay_jobs[0].in_fd = -1
+        }
+    }
     let full_samples = size / 4
     if args.command != "stop" {
         if full_samples > 320000 {

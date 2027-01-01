@@ -8,12 +8,12 @@ Do not edit version numbers in build scripts or PKGBUILDs. They are templates
 rendered from:
 
 - `VERSION` — upstream/project release version (SemVer), currently `0.2.0`.
-- `PKGREL` — Arch package revision, currently `1`.
+- `PKGREL` — Arch package revision, currently `2`.
 - `packaging/version.sh` — derives all package and release values.
 
 ```bash
 ./packaging/version.sh --check
-# VERSION=0.2.0 PKGREL=1 PKGVERSION=0.2.0-1 TAG=v0.2.0
+# VERSION=0.2.0 PKGREL=2 PKGVERSION=0.2.0-2 TAG=v0.2.0
 ```
 
 For a release:

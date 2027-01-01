@@ -19,7 +19,7 @@ From the repo root after building the local archive, run
 
 ```sh
 mkdir -p .build/lulabye
-bsdtar -xf dist/lulabye-0.2.0-1-x86_64.pkg.tar.zst -C .build/lulabye
+bsdtar -xf dist/lulabye-0.2.0-2-x86_64.pkg.tar.zst -C .build/lulabye
 app="$PWD/.build/lulabye/usr/bin/lulabye"
 "$app" file .build/quality/audio/237-134500-0027.wav
 "$app" file .build/quality/audio/237-134500-0027.wav --mode accurate
@@ -39,6 +39,11 @@ on the NPU: it rejects silence/noise without sustained speech and trims only
 very long leading/trailing silence while preserving 0.5 s context. The
 package leaves shortcuts alone.
 
+During capture, a separate FastConformer worker produces live partial text
+for the overlay animation through the shared level pipe (or to
+`LULABYE_PARTIAL_LOG` when set). It is killed at release and never affects
+the authoritative transcript path; worker or pipe failure is ignored. Set
+`LULABYE_PARTIAL=0` only for comparison measurements or debugging.
 Set LULABYE_MODE=accurate or pass --mode accurate on the command that
 starts capture. The foreground commands hold, toggle, start and stop
 share the stable worker's runtime locks. Run start in the background
@@ -86,7 +91,7 @@ check, not an independent estimate of dictation quality.
 
 The Omarchy adapter defaults to Accurate and types into the focused window.
 The separate launcher defaults to Fast. For normal system installation, install the built package with
-`sudo pacman -U dist/lulabye-0.2.0-1-x86_64.pkg.tar.zst`.
+`sudo pacman -U dist/lulabye-0.2.0-2-x86_64.pkg.tar.zst`.
 To test side by side with the stable package, the developer-only
 `bash runtime/install-user.sh .build/lulabye/usr/lib/lulabye`
 copies a private runtime into `~/.local/share/lulabye-0.2.0` and adds two

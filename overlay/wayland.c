@@ -2,6 +2,7 @@
 #define _GNU_SOURCE
 #include "layer.h"
 #include "render.h"
+#include "text.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <json-c/json.h>
@@ -208,7 +209,7 @@ static float demo(float t) {
   float p = 0.5f + 0.5f * sinf(10 * t + 1.4f * sinf(6 * t));
   return p * p;
 }
-static int frames(void) {
+static int frames(const char *demo_text) {
   layout(800, 440, 1);
   uint32_t *buf = calloc(pixels, 4), *frame = calloc(800 * 440, 4);
   if (!buf || !frame)
@@ -218,6 +219,9 @@ static int frames(void) {
     if (!lb_paint(buf, pixels, dim, 6, palette, 3, seed, t, demo(t),
                   fminf(1, fmaxf(0, (t - 4.55f) / .4f))))
       return 1;
+    if (demo_text && *demo_text)
+      draw_partial_text(buf + strips[1].offset, strips[1].w, strips[1].h,
+                        demo_text, 0xfff4e8, 0x1a1715, dim[4]);
     for (int j = 0; j < 800 * 440; j++)
       frame[j] = 0xff161618;
     for (int k = 0; k < 4; k++) {
@@ -242,7 +246,7 @@ static double now(void) {
   clock_gettime(CLOCK_MONOTONIC, &t);
   return t.tv_sec + t.tv_nsec / 1e9;
 }
-static int show(bool demo_mode) {
+static int show(bool demo_mode, const char *demo_text) {
   if (!locate())
     return 1;
   struct wl_display *display = wl_display_connect(NULL);
@@ -295,6 +299,11 @@ static int show(bool demo_mode) {
   double start = now(), next = start;
   float voice = 0, level = 0, stop = -1;
   int index = 0;
+  Partial partial;
+  partial_init(&partial);
+  if (demo_text && *demo_text) {
+    strncpy(partial.text, demo_text, sizeof partial.text - 1);
+  }
   for (;;) {
     double current = now();
     float t = current - start;
@@ -303,11 +312,12 @@ static int show(bool demo_mode) {
       if (t > 5 && stop < 0)
         stop = t;
     } else if (stop < 0) {
-      unsigned char v[128];
+      unsigned char v[512];
       ssize_t n = read(0, v, sizeof v);
-      if (n > 0)
-        level = v[n - 1] / 255.f;
-      else if (!n || (errno != EAGAIN && errno != EINTR))
+      if (n > 0) {
+        partial_feed(&partial, v, (size_t)n);
+        level = partial.level;
+      } else if (!n || (errno != EAGAIN && errno != EINTR))
         stop = t;
     }
     if (t > 125 || (stop >= 0 && t - stop > .34f))
@@ -323,6 +333,10 @@ static int show(bool demo_mode) {
       if (!lb_paint(mem + index * pixels, pixels, dim, 6, palette, 3, seed, t,
                     voice, stop < 0 ? 0 : (t - stop) / .34f))
         return 1;
+      if (partial.text[0] && stop < 0)
+        draw_partial_text(mem + index * pixels + strips[1].offset,
+                          strips[1].w, strips[1].h, partial.text,
+                          0xfff4e8, 0x1a1715, dim[4]);
       for (int i = 0; i < 4; i++) {
         struct strip *q = strips + i;
         q->buf[index].busy = true;
@@ -352,7 +366,14 @@ int main(int argc, char **argv) {
     puts(dim[5] ? "blood" : "dust");
     return 0;
   }
-  if (!strcmp(arg, "--frames"))
-    return frames();
-  return show(!strcmp(arg, "--demo"));
+  bool demo_mode = false, frames_mode = false;
+  const char *text = NULL;
+  for (int i = 1; i < argc; i++) {
+    if (!strcmp(argv[i], "--demo")) demo_mode = true;
+    else if (!strcmp(argv[i], "--frames")) frames_mode = true;
+    else if (!strcmp(argv[i], "--text") && i + 1 < argc) text = argv[++i];
+  }
+  if (frames_mode)
+    return frames(text);
+  return show(demo_mode, text);
 }

@@ -49,3 +49,26 @@ Status keys: [ ] pending, [~] in progress, [x] done, [D] decision/deferred.
 - [x] Local/public packaging, model manifest, notices and setup verification.
 - [x] Unit, offline-prepared, delivery, public test-install and bounded replay resource checks.
 - [ ] Full 1,182-clip G002/G003 matrix refresh and production pause-cut flag remain.
+
+## M009 — overlay text display
+- [x] Add overlay partial text renderer and backwards-compatible stream protocol.
+- [x] Add protocol/drawing tests and CLI demo text.
+- [x] Live partial-text producer implemented via NPU partial worker (M010–M012).
+
+## M010 — live partial text research
+- [x] Map current streaming/NPU pipeline and partial-event transport gaps.
+- [x] Compare NPU resident/swap, CPU partial, and final-text display options.
+- [ ] Choose producer path (CPU exception vs NPU swap experiment) before animation integration.
+
+## M011 — NPU partial-text options 1/2
+- [x] Measure concurrent warm-worker PSS/wall, rolling-window stage costs and streaming chunk availability.
+- [x] Record option 1 (resident/extra graph) vs option 2 (graph-swap) tradeoffs.
+- [x] Decision: prototype option 1 (resident partial worker) with full capture matrix.
+
+## M012 — NPU partial prototype
+- [x] Build isolated resident FastConformer partial worker and paced harness.
+- [x] Measure first-partial latency, update rate, RSS/PSS and shared-mapping overlap.
+- [x] Cumulative >8 s merge and driver integration.
+- [x] Animation integration via multiplexed overlay level/text pipe.
+- [x] Full 1,182-clip matrix with partial off/on (corrected replay harness, performance profile): 0 transcript mismatches; all nine G002/G003 metrics pass both off and on.
+- [x] Default-enable live partial text mainline (opt-out `LULABYE_PARTIAL=0`) and refresh tests/runtime/package.

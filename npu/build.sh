@@ -15,6 +15,9 @@ elif [[ ${1:-} == acoustic ]]; then
 elif [[ ${1:-} == vad ]]; then
   out=.build/vad-src
   binary=.build/runtime-vad
+elif [[ ${1:-} == partial ]]; then
+  out=.build/partial-src
+  binary=.build/runtime-partial
 fi
 mkdir -p "$out"
 cc -std=c11 -I.build/ze npu/abi.c -o "$out/abi"
@@ -34,6 +37,10 @@ else
   elif [[ ${1:-} == vad ]]; then
     cp runtime/vad_worker.blood "$out/main.blood"
     cp native/audio.blood "$out/"
+  elif [[ ${1:-} == partial ]]; then
+    cp runtime/partial_worker.blood "$out/main.blood"
+    cp native/{audio,tokens}.blood "$out/"
+    cp quality/graph.blood "$out/"
   else
     cp npu/decode.blood "$out/"
   fi

@@ -1,0 +1,859 @@
+{
+  "schema": 1,
+  "generated_by": "quality/partial_prototype.py",
+  "metadata": {
+    "date": "2026-12-31",
+    "device": "Intel NPU",
+    "worker": "FastConformer stage0+stage1 resident, rolling prefix/sliding window",
+    "defaults": {
+      "step_samples": 4000,
+      "min_samples": 4000,
+      "window_samples": 128000
+    },
+    "method": {
+      "feeding": "20 ms real-time PCM chunks over stdin; timestamps from feed start",
+      "text": "raw greedy CTC output at each update; last partial compared to reference",
+      "limits": [
+        "Prototype is standalone and opt-in; no driver/animation integration yet.",
+        "Partial text is local rolling-window greedy output, not final voted transcript.",
+        "Timing includes first graph load before stdin; production would preload."
+      ]
+    }
+  },
+  "clips": [
+    {
+      "duration_s": 12.82,
+      "first_partial_ms": 541.6,
+      "first_text": " here",
+      "last_text": " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which the form had drained by a long and crooked way, thus allowing it to empty directly,",
+      "updates": 48,
+      "peak_rss_mb": 126.49,
+      "peak_pss_mb": 115.9,
+      "peak_anon_mb": 2.83,
+      "lines": [
+        [
+          541.6,
+          " here"
+        ],
+        [
+          820.1,
+          " Here lay the"
+        ],
+        [
+          1080.2,
+          " Here lay the re"
+        ],
+        [
+          1340.1,
+          " Here lay the reading of"
+        ],
+        [
+          1600.2,
+          " Here lay the reading of the"
+        ],
+        [
+          1860.2,
+          " Here lay the reading of the riddle"
+        ],
+        [
+          2120.4,
+          " Here lay the reading of the riddle,"
+        ],
+        [
+          2380.4,
+          " Here lay the reading of the riddle, with"
+        ],
+        [
+          2640.4,
+          " Here lay the reading of the riddle with infin"
+        ],
+        [
+          2880.8,
+          " Here lay the reading of the riddle, with infinite"
+        ],
+        [
+          3140.4,
+          " Here lay the reading of the riddle, with infinite work"
+        ],
+        [
+          3420.3,
+          " Here lay the reading of the riddle, with infinite work and"
+        ],
+        [
+          3680.4,
+          " Here lay the reading of the riddle, with infinite work and pain"
+        ],
+        [
+          3940.3,
+          " Here lay the reading of the riddle, with infinite work and pains"
+        ],
+        [
+          4200.4,
+          " Here lay the reading of the riddle, With infinite work and pain some"
+        ],
+        [
+          4460.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had"
+        ],
+        [
+          4720.3,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug"
+        ],
+        [
+          4980.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a"
+        ],
+        [
+          5240.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal"
+        ],
+        [
+          5500.2,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from"
+        ],
+        [
+          5760.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the"
+        ],
+        [
+          6020.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon"
+        ],
+        [
+          6280.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to"
+        ],
+        [
+          6540.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the"
+        ],
+        [
+          6800.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek"
+        ],
+        [
+          7060.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek."
+        ],
+        [
+          7320.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, In"
+        ],
+        [
+          7580.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which"
+        ],
+        [
+          7840.3,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which the"
+        ],
+        [
+          8140.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which the form"
+        ],
+        [
+          8360.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which the form ahead"
+        ],
+        [
+          8620.3,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which the form or had dreamed"
+        ],
+        [
+          8880.3,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which the form had drained, but"
+        ],
+        [
+          9140.3,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which the form had drained by"
+        ],
+        [
+          9400.3,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which the form had drained by a long"
+        ],
+        [
+          9660.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which the form had drained by a long and"
+        ],
+        [
+          9920.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which the form had drained by a long and cook"
+        ],
+        [
+          10180.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which the form had drained by a long and crooked way"
+        ],
+        [
+          10440.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which the form had drained by a long and crooked way,"
+        ],
+        [
+          10700.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which the form had drained by a long and crooked way."
+        ],
+        [
+          10960.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which the form had drained by a long and crooked way, thus"
+        ],
+        [
+          11220.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which the form had drained by a long and crooked way, thus allowing"
+        ],
+        [
+          11480.2,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which the form had drained by a long and crooked way, thus allowing his"
+        ],
+        [
+          11740.5,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which the form had drained by a long and crooked way, thus allowing it to"
+        ],
+        [
+          12000.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which the form had drained by a long and crooked way, thus allowing it to empty"
+        ],
+        [
+          12260.3,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which the form had drained by a long and crooked way, thus allowing it to empty"
+        ],
+        [
+          12520.4,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which the form had drained by a long and crooked way, thus allowing it to empty directly"
+        ],
+        [
+          12780.3,
+          " Here lay the reading of the riddle. With infinite work and pain some one had dug a canal from the lagoon to the creek, into which the form had drained by a long and crooked way, thus allowing it to empty directly,"
+        ]
+      ],
+      "returncode": 0,
+      "id": "clean-1995-1837-0018",
+      "category": "clean",
+      "last_word_errors": 1,
+      "reference_words": 42
+    },
+    {
+      "duration_s": 4.22,
+      "first_partial_ms": 800.3,
+      "first_text": " ah",
+      "last_text": " Ah said Dickie, and a short silence fell between them.",
+      "updates": 14,
+      "peak_rss_mb": 126.75,
+      "peak_pss_mb": 124.58,
+      "peak_anon_mb": 2.36,
+      "lines": [
+        [
+          800.3,
+          " ah"
+        ],
+        [
+          1080.3,
+          " Ah said"
+        ],
+        [
+          1340.3,
+          " Ah said Dickie"
+        ],
+        [
+          1600.3,
+          " Ah said Dickie,"
+        ],
+        [
+          1860.4,
+          " Ah said Dickie,"
+        ],
+        [
+          2120.2,
+          " Ah said Dickie, and"
+        ],
+        [
+          2380.4,
+          " Ah said Dickie, and if we"
+        ],
+        [
+          2640.3,
+          " Ah said Dickie, and a footside"
+        ],
+        [
+          2900.3,
+          " Ah said Dickie, and a full silence"
+        ],
+        [
+          3160.4,
+          " Ah said Dickie, and a full silence fell"
+        ],
+        [
+          3420.4,
+          " Ah said Dickie, and a short' silence fell between"
+        ],
+        [
+          3680.2,
+          " Ah said Dickie, and a short silence fell between them"
+        ],
+        [
+          3940.3,
+          " Ah said Dickie, and a short silence fell between them."
+        ],
+        [
+          4200.2,
+          " Ah said Dickie, and a short silence fell between them."
+        ]
+      ],
+      "returncode": 0,
+      "id": "clean-1998-29454-0036",
+      "category": "clean",
+      "last_word_errors": 1,
+      "reference_words": 10
+    },
+    {
+      "duration_s": 4.71,
+      "first_partial_ms": 460.3,
+      "first_text": " for",
+      "last_text": " positively heroic, added Cresswell, avoiding his sister's eyes,",
+      "updates": 18,
+      "peak_rss_mb": 127.08,
+      "peak_pss_mb": 114.4,
+      "peak_anon_mb": 2.39,
+      "lines": [
+        [
+          460.3,
+          " for"
+        ],
+        [
+          560.2,
+          " positive"
+        ],
+        [
+          800.2,
+          " positive million"
+        ],
+        [
+          1080.2,
+          " positive may here"
+        ],
+        [
+          1320.2,
+          " positively hero"
+        ],
+        [
+          1580.2,
+          " positively heroic"
+        ],
+        [
+          1860.3,
+          " positively heroic."
+        ],
+        [
+          2100.2,
+          " positively heroic, added"
+        ],
+        [
+          2380.3,
+          " positively heroic, added"
+        ],
+        [
+          2640.2,
+          " positively heroic, added Cresw"
+        ],
+        [
+          2900.3,
+          " positively heroic, added Cresweller"
+        ],
+        [
+          3160.3,
+          " positively heroic, added Creswell,void"
+        ],
+        [
+          3420.3,
+          " positively heroic, added Cresswell, avoiding his"
+        ],
+        [
+          3680.2,
+          " positively heroic, added Cresswell, avoiding his sist"
+        ],
+        [
+          3940.2,
+          " positively heroic, added Cresswell, avoiding his sister's"
+        ],
+        [
+          4200.2,
+          " positively heroic, added Cresswell, avoiding his sister's eye"
+        ],
+        [
+          4460.3,
+          " positively heroic, added Cresswell, avoiding his sister's eyes,"
+        ],
+        [
+          4759.8,
+          " positively heroic, added Cresswell, avoiding his sister's eyes,"
+        ]
+      ],
+      "returncode": 0,
+      "id": "noisy-hiss-1995-1836-0011",
+      "category": "noisy",
+      "last_word_errors": 0,
+      "reference_words": 8
+    },
+    {
+      "duration_s": 10.84,
+      "first_partial_ms": 2380.3,
+      "first_text": " I would",
+      "last_text": " I would like to set up a joint account with my partner How do I W I proceed with doing that",
+      "updates": 33,
+      "peak_rss_mb": 127.09,
+      "peak_pss_mb": 114.43,
+      "peak_anon_mb": 2.78,
+      "lines": [
+        [
+          2380.3,
+          " I would"
+        ],
+        [
+          2620.2,
+          " I would like"
+        ],
+        [
+          2880.2,
+          " I would like to se"
+        ],
+        [
+          3160.2,
+          " I would like to set up"
+        ],
+        [
+          3420.3,
+          " I would like to set up"
+        ],
+        [
+          3680.3,
+          " I would like to set up a"
+        ],
+        [
+          3940.3,
+          " I would like to set up a joint"
+        ],
+        [
+          4200.2,
+          " I would like to set up a joint account"
+        ],
+        [
+          4460.3,
+          " I would like to set up a joint account with"
+        ],
+        [
+          4720.3,
+          " I would like to set up a joint account with my"
+        ],
+        [
+          4980.3,
+          " I would like to set up a joint account with my partner"
+        ],
+        [
+          5240.5,
+          " I would like to set up a joint account with my partner"
+        ],
+        [
+          5500.2,
+          " I would like to set up a joint account with my partner"
+        ],
+        [
+          5760.2,
+          " I would like to set up a joint account with my partner"
+        ],
+        [
+          6020.3,
+          " I would like to set up a joint account with my partner"
+        ],
+        [
+          6280.2,
+          " I would like to set up a joint account with my partner"
+        ],
+        [
+          6540.2,
+          " I would like to set up a joint account with my partner"
+        ],
+        [
+          6800.2,
+          " I would like to set up a joint account with my partner"
+        ],
+        [
+          7060.3,
+          " I would like to set up a joint account with my partner"
+        ],
+        [
+          7320.3,
+          " I would like to set up a joint account with my partner"
+        ],
+        [
+          7580.3,
+          " I would like to set up a joint account with my partner"
+        ],
+        [
+          7840.3,
+          " I would like to set up a joint account with my partner how"
+        ],
+        [
+          8140.3,
+          " I would like to set up a joint account with my partner How do I"
+        ],
+        [
+          8360.3,
+          " I would like to set up a joint account with my partner How do I person"
+        ],
+        [
+          8620.3,
+          " I would like to set up a joint account with my partner How do I perceive"
+        ],
+        [
+          8880.3,
+          " I would like to set up a joint account with my partner How do I proceed with"
+        ],
+        [
+          9140.3,
+          " I would like to set up a joint account with my partner How do I proceed with doing"
+        ],
+        [
+          9400.3,
+          " I would like to set up a joint account with my partner How do I proceed with doing"
+        ],
+        [
+          9660.3,
+          " I would like to set up a joint account with my partner How do I proceed with doing that"
+        ],
+        [
+          9900.3,
+          " I would like to set up a joint account with my partner How do I proceed with doing that"
+        ],
+        [
+          10180.4,
+          " I would like to set up a joint account with my partner How do I I proceed with doing that"
+        ],
+        [
+          10440.4,
+          " I would like to set up a joint account with my partner How do I W I proceed with doing that"
+        ],
+        [
+          10700.3,
+          " I would like to set up a joint account with my partner How do I W I proceed with doing that"
+        ]
+      ],
+      "returncode": 0,
+      "id": "conv-0",
+      "category": "conversational",
+      "last_word_errors": 9,
+      "reference_words": 12
+    },
+    {
+      "duration_s": 8.21,
+      "first_partial_ms": 340.1,
+      "first_text": " the",
+      "last_text": " Al Alpaca was generated with a teacher model, so quality varies across examples Ai shell is a solid starting point for Chinese beechwork.",
+      "updates": 29,
+      "peak_rss_mb": 126.75,
+      "peak_pss_mb": 114.51,
+      "peak_anon_mb": 2.62,
+      "lines": [
+        [
+          340.1,
+          " the"
+        ],
+        [
+          1080.2,
+          " I'll pack"
+        ],
+        [
+          1340.2,
+          " Alpaca with"
+        ],
+        [
+          1600.2,
+          " Alpaca was"
+        ],
+        [
+          1860.3,
+          " Alpaca was generated"
+        ],
+        [
+          2120.3,
+          " Alpaca was generated with a"
+        ],
+        [
+          2380.2,
+          " Alpaca was generated with a teacher"
+        ],
+        [
+          2640.2,
+          " Alpaca was generated with a teacher model"
+        ],
+        [
+          2900.2,
+          " Alpaca was generated with a teacher model so"
+        ],
+        [
+          3160.2,
+          " Alpaca was generated with a teacher model so"
+        ],
+        [
+          3420.2,
+          " Alpaca was generated with a teacher model so quality"
+        ],
+        [
+          3680.2,
+          " Alpaca was generated with a teacher model, so quality"
+        ],
+        [
+          3940.2,
+          " Alpaca was generated with a teacher model, so quality varies"
+        ],
+        [
+          4200.4,
+          " Alpaca was generated with a teacher model, so quality varies across"
+        ],
+        [
+          4460.3,
+          " Alpaca was generated with a teacher model, so quality varies across example"
+        ],
+        [
+          4720.4,
+          " Alpaca was generated with a teacher model so quality varies across examples,"
+        ],
+        [
+          4980.8,
+          " Alpaca was generated with a teacher model so quality varies across examples,"
+        ],
+        [
+          5240.4,
+          " Al Alpaca was generated with a teacher model so quality varies across examples"
+        ],
+        [
+          5500.3,
+          " Al Alpaca was generated with a teacher model so quality varies across examples ai"
+        ],
+        [
+          5760.4,
+          " Al Alpaca was generated with a teacher model so quality varies across examples Ai shell is"
+        ],
+        [
+          6020.3,
+          " Al Alpaca was generated with a teacher model so quality varies across examples Ai shell is a"
+        ],
+        [
+          6280.4,
+          " Al Alpaca was generated with a teacher model, so quality varies across examples Ai shell is a solid"
+        ],
+        [
+          6540.4,
+          " Alpaca was generated with a teacher model, so quality varies across examples. Ai Shell is a solid starting"
+        ],
+        [
+          6800.4,
+          " Al Alpaca was generated with a teacher model, so quality varies across examples Ai shell is a solid starting point"
+        ],
+        [
+          7060.4,
+          " Al Alpaca was generated with a teacher model, so quality varies across examples Ai shell is a solid starting point for"
+        ],
+        [
+          7320.3,
+          " Al Alpaca was generated with a teacher model, so quality varies across examples. Ai shell is a solid starting point for Chinese"
+        ],
+        [
+          7580.4,
+          " Alpaca was generated with a teacher model, so quality varies across examples. Ai shell is a solid starting point for Chinese"
+        ],
+        [
+          7840.4,
+          " Al Alpaca was generated with a teacher model so quality varies across examples. Ai Shell is a solid starting point for Chinese beechwork"
+        ],
+        [
+          8140.3,
+          " Al Alpaca was generated with a teacher model, so quality varies across examples Ai shell is a solid starting point for Chinese beechwork."
+        ]
+      ],
+      "returncode": 0,
+      "id": "tech-20261119T135137Z_zuc5f5",
+      "category": "technical",
+      "last_word_errors": 5,
+      "reference_words": 22
+    },
+    {
+      "duration_s": 6.2,
+      "first_partial_ms": 1340.3,
+      "first_text": ".",
+      "last_text": " I should explore Ween nette speech to improve the accuray of my speech recognition models",
+      "updates": 19,
+      "peak_rss_mb": 126.72,
+      "peak_pss_mb": 124.59,
+      "peak_anon_mb": 2.49,
+      "lines": [
+        [
+          1340.3,
+          "."
+        ],
+        [
+          1600.3,
+          " I"
+        ],
+        [
+          1860.3,
+          " I should"
+        ],
+        [
+          2120.3,
+          " I should explore"
+        ],
+        [
+          2380.3,
+          " I should explore we"
+        ],
+        [
+          2640.3,
+          " I should explore a wint"
+        ],
+        [
+          2900.3,
+          " I should explore a weennet speech"
+        ],
+        [
+          3160.3,
+          " I should explore a Weennette speech to"
+        ],
+        [
+          3420.3,
+          " should explore a ween nette speech to improve"
+        ],
+        [
+          3680.3,
+          " I should explore a Weentte speech to improve the action"
+        ],
+        [
+          3940.4,
+          " I should explore a wentte speech to improve the accuracy of"
+        ],
+        [
+          4200.2,
+          " should explore a Wentte speech to improve the accuracy of my"
+        ],
+        [
+          4460.2,
+          " I should explore antte speech to improve the accuray of my speech"
+        ],
+        [
+          4720.2,
+          " I should explore a Weennette speech to improve the accuracy of speech wrecking"
+        ],
+        [
+          4980.2,
+          " I should explore a Weennette speech to improve the accurac of my speech recognition"
+        ],
+        [
+          5240.2,
+          " I should explore a Wenette speech to improve the accuracy of speech recognition model"
+        ],
+        [
+          5500.2,
+          " I should explore a Wey nette speech to improve the accuray of my speech recognition models"
+        ],
+        [
+          5760.2,
+          " I should explore a Wey nette speech to improve the accuray of my speech recognition models"
+        ],
+        [
+          6020.3,
+          " I should explore Ween nette speech to improve the accuray of my speech recognition models"
+        ]
+      ],
+      "returncode": 0,
+      "id": "tech-20261120T145237Z_o3341x",
+      "category": "technical",
+      "last_word_errors": 4,
+      "reference_words": 13
+    }
+  ],
+  "step_variants": [
+    {
+      "step_ms": 125,
+      "first_partial_ms": 340.5,
+      "updates": 56,
+      "peak_rss_mb": 126.51,
+      "peak_pss_mb": 114.3,
+      "last_text": " Al Alpaca was generated with a teacher model, so quality varies across examples Ai shell is a solid starting point for Chinese beechwork."
+    },
+    {
+      "step_ms": 250,
+      "first_partial_ms": 460.3,
+      "updates": 29,
+      "peak_rss_mb": 126.87,
+      "peak_pss_mb": 114.45,
+      "last_text": " Al Alpaca was generated with a teacher model, so quality varies across examples Ai shell is a solid starting point for Chinese beechwork."
+    },
+    {
+      "step_ms": 500,
+      "first_partial_ms": 1040.2,
+      "updates": 15,
+      "peak_rss_mb": 127.14,
+      "peak_pss_mb": 124.62,
+      "last_text": " Al Alpaca was generated with a teacher model, so quality varies across examples Ai shell is a solid starting point for Chinese beechwork."
+    }
+  ],
+  "concurrency": [
+    {
+      "with_partial": false,
+      "preload_pss_mb": 3.94,
+      "final_wall_ms": 336.92,
+      "peak_pss_mb": 130.48,
+      "peak_anon_mb": 3.33,
+      "runs": [
+        {
+          "with_partial": false,
+          "preload_pss_mb": 3.96,
+          "final_wall_ms": 363.78,
+          "peak_pss_mb": 233.32,
+          "peak_anon_mb": 3.33
+        },
+        {
+          "with_partial": false,
+          "preload_pss_mb": 3.83,
+          "final_wall_ms": 336.92,
+          "peak_pss_mb": 130.25,
+          "peak_anon_mb": 3.33
+        },
+        {
+          "with_partial": false,
+          "preload_pss_mb": 3.94,
+          "final_wall_ms": 321.24,
+          "peak_pss_mb": 130.48,
+          "peak_anon_mb": 3.33
+        }
+      ]
+    },
+    {
+      "with_partial": true,
+      "preload_pss_mb": 3.94,
+      "final_wall_ms": 190.49,
+      "peak_pss_mb": 130.39,
+      "peak_anon_mb": 3.33,
+      "runs": [
+        {
+          "with_partial": true,
+          "preload_pss_mb": 3.99,
+          "final_wall_ms": 151.22,
+          "peak_pss_mb": 130.43,
+          "peak_anon_mb": 3.33
+        },
+        {
+          "with_partial": true,
+          "preload_pss_mb": 3.87,
+          "final_wall_ms": 190.49,
+          "peak_pss_mb": 130.39,
+          "peak_anon_mb": 3.32
+        },
+        {
+          "with_partial": true,
+          "preload_pss_mb": 3.94,
+          "final_wall_ms": 233.08,
+          "peak_pss_mb": 130.35,
+          "peak_anon_mb": 3.33
+        }
+      ]
+    }
+  ]
+}

@@ -6,6 +6,7 @@ if [[ ${1:-} != --reuse-workers ]]; then
   bash npu/build.sh desktop
   bash npu/build.sh
   bash npu/build.sh acoustic
+  bash npu/build.sh partial
   bash runtime/record.sh
   bash runtime/neural.sh
 fi

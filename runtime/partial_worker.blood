@@ -1,0 +1,165 @@
+namespace lulabye
+
+extern service StreamIn {
+    fn read_f32(fd: i32, @ptr mut audio: [f32], bytes: u64) -> i64 = "read"
+}
+
+fn parse_limit(name: str, fallback: u64) -> u64 needs { std.sys.Env } {
+    let text = env(name)
+    if text == "" { return fallback }
+    let value: u64 = 0
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        if b < 48 || b > 57 { return fallback }
+        value = value * 10 + (b - 48).to_u64()
+    }
+    if value == 0 { fallback } else { value }
+}
+
+fn write_line(prefix: str, text: [u8]) -> bool needs { Files } {
+    if Files.write(1, prefix) != prefix.len().to_i64() { return false }
+    if text.len() > 0 && Files.write(1, text) != text.len().to_i64() { return false }
+    Files.write(1, "\n") == 1
+}
+
+fn append_text(mut out: Vec<u8>, text: [u8]) -> bool {
+    if text.len() == 0 { return true }
+    if out.len() > 0 && text[0] != 32 { out.push(32) }
+    for i in 0..text.len() { out.push(text[i]) }
+    true
+}
+
+fn decode_segment(req0: [u64;7], req1: [u64;7], source: [f32],
+                  win: [f32;400], table: [f32;514], edges: [f32;82],
+                  starts: [u64;81], bins: [u32;512], weights: [f32;512],
+                  mut data: [f32;64000], mut hidden: [f32;51200],
+                  mut scores: [f32;102500], mut ids: [u32;100],
+                  mut chunk: [u8;16384], pieces: [u8;65536], offsets: [u64;1026]) -> u64
+    needs { Libm, Inference } {
+    let count = (source.len() + 159) / 160
+    if count < 2 || count > 800 { return 0 }
+    if fused(source, win, table, edges, starts, bins, weights, mut data) == 0 ||
+       normalize(mut data, 800, count) == 0 || !feed(req0, data, count) ||
+       infer(req0) != 0 {
+        return 0
+    }
+    Inference.read_data(mut hidden, req0[3] + 256064, 204800)
+    Inference.write_data(req1[3], hidden, 204800)
+    Inference.write_count(req1[3] + 256000, [count], 8)
+    if infer(req1) != 0 { return 0 }
+    let rows = (count + 7) / 8
+    Inference.read_data(mut scores, req1[3] + 256064, rows * 1025 * 4)
+    let used = decode_steps(scores, rows, mut ids)
+    assemble(ids[0..used], pieces[0..offsets[1025]], offsets, mut chunk)
+}
+
+fn run() -> u8 needs { Files, Inference, Libm, StreamIn, std.sys.Env, std.mem.Arena, std.os.Libc } {
+    let exe = std.os.self_path() catch { std.os.Errno { .. } => { return 1 } }
+    let root = std.path.parent(exe) catch { std.NotFound { .. } => { return 1 } }
+    let tokens = read_file(model_asset(root,"tokens.txt"),131072)
+    let offsets: [u64;1026] = [0;1026]
+    let pieces: [u8;65536] = [0;65536]
+    if !load_tokens(tokens,mut pieces,mut offsets) { return 1 }
+
+    let fd0 = Files.open(path_c(model_asset(root,"stage0.blob")),524288,0)
+    if fd0 < 0 { return 1 }
+    defer { Files.close(fd0) }
+    let size0 = Files.seek(fd0,0,2)
+    if size0 <= 0 || size0 > 134217728 { return 1 }
+    let blob0 = Files.map(0,size0.to_u64(),1,1,fd0,0)
+    if blob0 == std.u64.MAX || blob0 == 0 { return 1 }
+    defer { Files.unmap(blob0,size0.to_u64()) }
+    let req0: [u64;7] = [0;7]
+    if !import_graph(blob0,size0.to_u64(),[80,800,100,512],mut req0) { return 1 }
+    defer { close_request(req0) }
+
+    let fd1 = Files.open(path_c(model_asset(root,"stage1.blob")),524288,0)
+    if fd1 < 0 { return 1 }
+    defer { Files.close(fd1) }
+    let size1 = Files.seek(fd1,0,2)
+    if size1 <= 0 || size1 > 134217728 { return 1 }
+    let blob1 = Files.map(0,size1.to_u64(),1,1,fd1,0)
+    if blob1 == std.u64.MAX || blob1 == 0 { return 1 }
+    defer { Files.unmap(blob1,size1.to_u64()) }
+    let req1: [u64;7] = [0;7]
+    if !import_graph(blob1,size1.to_u64(),[100,512,100,1025],mut req1) { return 1 }
+    defer { close_request(req1) }
+
+    let table: [f32;514] = [0.0;514]
+    let win: [f32;400] = [0.0;400]
+    for i in 0..400 {
+        win[i] = (0.5 - 0.5 * std.f64.cos(2.0 * std.f64.PI * i.to_f64() / 399.0)).to_f32()
+    }
+    let edges: [f32;82] = [0.0;82]
+    let starts: [u64;81] = [0;81]
+    let bins: [u32;512] = [0;512]
+    let weights: [f32;512] = [0.0;512]
+    if twiddles(mut table) == 0 || filterbank(mut edges, mut starts, mut bins, mut weights) == 0 { return 1 }
+
+    let data: [f32;64000] = [0.0;64000]
+    let hidden: [f32;51200] = [0.0;51200]
+    let scores: [f32;102500] = [0.0;102500]
+    let ids: [u32;100] = [0;100]
+    let chunk: [u8;16384] = [0;16384]
+
+    let step = parse_limit("LULABYE_PARTIAL_STEP", 4000)
+    let minimum = parse_limit("LULABYE_PARTIAL_MIN", 4000)
+    let max_window = parse_limit("LULABYE_PARTIAL_WINDOW", 128000)
+    let buffer = Vec.filled(0,0.0f32)
+    let committed: Vec<u8> = []
+    let total: u64 = 0
+    let decoded: u64 = 0
+    let segment_start: u64 = 0
+    while true {
+        let input = Vec.filled(1024,0.0f32)
+        let got = StreamIn.read_f32(0, mut input, 1024*4)
+        if got < 0 { return 1 }
+        if got == 0 { break }
+        if got % 4 != 0 { return 1 }
+        let n = (got / 4).to_u64()
+        for i in 0..n { buffer.push(input[i]) }
+        total = total + n
+        if total >= minimum && total - decoded >= step {
+            while total - segment_start >= max_window {
+                let size = decode_segment(req0, req1, buffer[segment_start..segment_start + max_window],
+                    win, table, edges, starts, bins, weights, mut data, mut hidden,
+                    mut scores, mut ids, mut chunk, pieces, offsets)
+                if size > 0 && size <= chunk.len() {
+                    let _ = append_text(mut committed, chunk[0..size])
+                }
+                segment_start = segment_start + max_window
+            }
+            let part = if total > segment_start {
+                let size = decode_segment(req0, req1, buffer[segment_start..total],
+                    win, table, edges, starts, bins, weights, mut data, mut hidden,
+                    mut scores, mut ids, mut chunk, pieces, offsets)
+                if size > 0 && size <= chunk.len() { size } else { 0 }
+            } else { 0 }
+            let partial = committed.clone()
+            if part > 0 {
+                let _ = append_text(mut partial, chunk[0..part])
+            }
+            if partial.len() > 0 {
+                if !write_line("partial ", partial[0..partial.len()]) { return 1 }
+            }
+            decoded = total
+        }
+    }
+    let _ = write_line("done ", "");
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.Unsafe } {
+        provide { std.sys.Host, std.os.Libc, std.mem.Arena, Files, Inference, Libm, StreamIn } {
+            Files.mallopt(-8,2)
+            let rc = run()
+            let usage: [i64;18] = [0;18]
+            if Files.rss(0, mut usage) == 0 {
+                let mb = (usage[4] * 1024).to_f64() / 1000000.0
+                let _ = Files.write(2, std.text.concat("Peak RSS ", std.text.concat(std.text.show(mb), " MB\n")))
+            }
+            rc
+        }
+    }
+}

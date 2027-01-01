@@ -26,3 +26,4 @@ for name in fastconformer parakeet; do
     cp .build/quality/"$name"/{stage0.blob,stage1.blob,tokens.txt} "$runtime/$name/"
   fi
 done
+cp .build/runtime-partial "$runtime/fastconformer/partial"

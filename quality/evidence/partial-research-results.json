@@ -1,0 +1,100 @@
+{
+  "runtime": "/home/splaice/Projects/lulabye/.build/lulabye/usr/lib/lulabye",
+  "clip": "clean-1995-1837-0018.wav",
+  "workers": [
+    {
+      "workers": 1,
+      "models": [
+        "fastconformer"
+      ],
+      "preload_pss_mb": 5.81,
+      "peak_pss_mb": 125.96,
+      "peak_anon_mb": 3.33,
+      "wall_ms": 204.81
+    },
+    {
+      "workers": 2,
+      "models": [
+        "fastconformer",
+        "parakeet"
+      ],
+      "preload_pss_mb": 3.89,
+      "peak_pss_mb": 123.83,
+      "peak_anon_mb": 3.33,
+      "wall_ms": 278.72
+    },
+    {
+      "workers": 3,
+      "models": [
+        "fastconformer",
+        "parakeet",
+        "fastconformer"
+      ],
+      "preload_pss_mb": 3.16,
+      "peak_pss_mb": 123.27,
+      "peak_anon_mb": 3.33,
+      "wall_ms": 349.91
+    }
+  ],
+  "vad_preload": {
+    "worker": "vad/worker",
+    "preload_pss_mb": 6.29,
+    "preload_anon_mb": 0.77
+  },
+  "windows": {
+    "0.261": {
+      "wall_ms": 181.63,
+      "stage0_ms": 112.42,
+      "stage1_ms": 61.92
+    },
+    "0.5": {
+      "wall_ms": 208.85,
+      "stage0_ms": 136.59,
+      "stage1_ms": 65.16
+    },
+    "1.0": {
+      "wall_ms": 205.15,
+      "stage0_ms": 109.63,
+      "stage1_ms": 61.43
+    },
+    "2.0": {
+      "wall_ms": 156.62,
+      "stage0_ms": 107.86,
+      "stage1_ms": 57.12
+    },
+    "4.0": {
+      "wall_ms": 212.18,
+      "stage0_ms": 144.79,
+      "stage1_ms": 59.42
+    },
+    "8.0": {
+      "wall_ms": 146.18,
+      "stage0_ms": 97.94,
+      "stage1_ms": 43.2
+    }
+  },
+  "stream_long": {
+    "duration_s": 111.05,
+    "chunks": 16,
+    "first_chunk_samples": 98880,
+    "first_chunk_complete_ms": 8250.0,
+    "chunk_durations_s": [
+      6.18,
+      6.07,
+      6.82,
+      7.76,
+      7.77,
+      7.8,
+      7.44,
+      7.24,
+      6.6,
+      5.99,
+      6.35,
+      6.42,
+      7.97,
+      7.97,
+      7.93,
+      4.74
+    ]
+  }
+}

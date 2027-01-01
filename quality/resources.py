@@ -76,7 +76,10 @@ def pcm(path):
 
 
 def measure(app, path, mode, replay):
-    env = {k: v for k, v in os.environ.items() if not k.startswith("LULABYE_")}
+    keep = {"LULABYE_PARTIAL", "LULABYE_PARTIAL_LOG"}
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith("LULABYE_") or k in keep}
+    env["LULABYE_NO_DUST"] = "1"
     if replay:
         env["PATH"] = str(app.parent)
         command = [app, "hold"]

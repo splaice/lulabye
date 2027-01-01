@@ -57,6 +57,18 @@ fn deliver(text: [u8],type_it: bool,mode: u64) -> u8 needs { Files, Desktop } {
 }
 
 fn indicator(root: str) -> i32 needs { Files, Desktop, std.sys.Env, std.mem.Arena } {
+    let supplied = env("LULABYE_LEVEL_FD")
+    if supplied != "" {
+        if supplied.len() > 6 { return -1 }
+        let fd: i32 = 0
+        for i in 0..supplied.len() {
+            let ch = supplied.byte(i)
+            if ch < 48 || ch > 57 { return -1 }
+            fd = fd * 10 + (ch - 48).to_i32()
+        }
+        if fd < 3 { return -1 }
+        return fd
+    }
     if env("WAYLAND_DISPLAY") == "" || env("LULABYE_NO_DUST") != "" { return -1 }
     let path = path_c(std.path.join(root,"lulabye-dust"))
     let ends: [i32;2] = [0;2]
@@ -90,7 +102,13 @@ fn meter(fd: i32, channel: i32, last: i64) -> i64 needs { Files, Desktop } {
     }
     let db = 10.0 * std.f64.ln(1e-10 + power/n.to_f64()) / std.f64.ln(10.0)
     let level: u8 = if db >= -19.0 { 255 } else if db > -58.0 { ((db+58.0)*255.0/39.0).to_u8() } else { 0 }
-    Files.write(channel,[level])
+    if level == 255 {
+        let escaped: [u8;2] = [255,255]
+        let _ = Files.write(channel,escaped)
+    } else {
+        let raw: [u8;1] = [level]
+        let _ = Files.write(channel,raw)
+    }
     offset+(size/4)*4
 }
 

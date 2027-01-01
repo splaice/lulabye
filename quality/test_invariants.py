@@ -65,6 +65,14 @@ class Delivery(RuntimeFixture):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.root / "copied").read_bytes(), b"Fallback text.")
 
+    def test_partial_failure_does_not_block_capture(self):
+        self.stub("record", "head -c 16000 /dev/zero\nprintf R >&2")
+        for name in ("fastconformer", "parakeet"):
+            self.stub(f"{name}/warm", "cat >/dev/null\necho 'Partial final.'")
+        result = self.run_app("hold", "--mode", "accurate")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.root / "copied").read_bytes(), b"Partial final.")
+
     def test_controls_never_reach_typing(self):
         result = self.replay("echo text\nexit", "--type")
         self.assertNotEqual(result.returncode, 0)

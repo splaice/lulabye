@@ -1,19 +1,19 @@
 {
-  "date": "2026-12-30",
-  "candidate_revision": "working-tree",
+  "date": "2027-01-01",
+  "candidate_revision": "0.2.0-2 working-tree",
   "p003": {
     "short_clips": 1182,
     "long_pairs": 10,
     "metrics": {
-      "peak_pss_mb": 139.64,
-      "peak_anon_mb": 16.18,
-      "preload_pss_mb": 18.94,
-      "cpu_ms": 171.31,
-      "wall_ms": 177.86,
-      "wall_p95_ms": 301.53,
-      "long_peak_pss_mb": 176.5,
-      "long_cpu_ms": 276.74,
-      "long_wall_ms": 1082.29
+      "peak_pss_mb": 131.98,
+      "peak_anon_mb": 10.76,
+      "preload_pss_mb": 15.23,
+      "cpu_ms": 250.74,
+      "wall_ms": 240.41,
+      "wall_p95_ms": 344.84,
+      "long_peak_pss_mb": 178.75,
+      "long_cpu_ms": 376.19,
+      "long_wall_ms": 1065.07
     },
     "budgets_passed": true,
     "npu_placement": "2 workers loaded libze_intel_npu, 0 loaded OpenVINO",
@@ -31,8 +31,16 @@
     "negation_changes": 0
   },
   "g006": {
-    "capture_sessions": {"passed": 1000, "total": 1000, "wilson95_lower": 0.99617},
-    "recovery_sessions": {"passed": 400, "total": 400, "wilson95_lower": 0.99049},
+    "capture_sessions": {
+      "passed": 1000,
+      "total": 1000,
+      "wilson95_lower": 0.99617
+    },
+    "recovery_sessions": {
+      "passed": 400,
+      "total": 400,
+      "wilson95_lower": 0.99049
+    },
     "failure_checks": {
       "corrupt_asset": true,
       "microphone_loss": true,

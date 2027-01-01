@@ -60,6 +60,7 @@ def paced_driver(app, directory, speed):
 
 def measure(app, path, mode):
     env = {k: v for k, v in os.environ.items() if not k.startswith("LULABYE_")}
+    env["LULABYE_NO_DUST"] = "1"
     env["PATH"] = str(app.parent)
     release = app.parent / "release"
     release.unlink(missing_ok=True)

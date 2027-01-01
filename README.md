@@ -23,7 +23,7 @@ Pacman installs the commands and dependencies. Run setup once per desktop user w
   set -eu
   cd "$(mktemp -d)"
   base=https://github.com/splaice/lulabye/releases/download/v0.2.0
-  pkg=lulabye-0.2.0-1-x86_64.pkg.tar.zst
+  pkg=lulabye-0.2.0-2-x86_64.pkg.tar.zst
   curl -fLO "$base/$pkg"
   curl -fLO "$base/$pkg.sha256"
   sha256sum -c "$pkg.sha256"
@@ -52,7 +52,7 @@ Run this in Bash as your desktop user. Only the dependency installation above ne
   set -eu
   cd "$(mktemp -d)"
   base=https://github.com/splaice/lulabye/releases/download/v0.2.0
-  name=lulabye-0.2.0-1-x86_64
+  name=lulabye-0.2.0-2-x86_64
   curl -fLO "$base/$name.tar.gz"
   curl -fLO "$base/$name.tar.gz.sha256"
   sha256sum -c "$name.tar.gz.sha256"
@@ -158,7 +158,7 @@ The [35-clip comparison](quality/README.md) uses 20 LibriSpeech readings and 15 
 Version metadata lives in `VERSION` (upstream release, currently `0.2.0`) and
 `PKGREL` (Arch package revision). `packaging/version.sh` derives package and
 release values for build scripts and PKGBUILD templates; for example
-`./packaging/version.sh --pkgversion` prints `0.2.0-1` and
+`./packaging/version.sh --pkgversion` prints `0.2.0-2` and
 `./packaging/version.sh --tag` prints `v0.2.0`.
 
 For local policy checks, run `just verify`. Before distributing a release,
@@ -173,7 +173,7 @@ just package
 
 The recipes fetch Blood 0.0.28 and pinned Level Zero headers. The archive and checksum appear in `dist/`. Extract the archive and run its installer as above. [Local development packages](runtime/README.md) contain device-specific data and must stay local.
 
-Build the public pacman package with `bash packaging/arch/public/build` (or `just release-artifacts` to build both public artifacts). It uses the checksum-pinned 0.2.0-1 release archive and writes the package and checksum to `dist/public/`. Test with `bash packaging/arch/public/test-install dist/public/*.pkg.tar.zst` on a supported NPU. Pass a previous package as a second argument to test an upgrade. See [RELEASING.md](RELEASING.md) for the complete packaging and GitHub release runbook.
+Build the public pacman package with `bash packaging/arch/public/build` (or `just release-artifacts` to build both public artifacts). It uses the checksum-pinned 0.2.0-2 release archive and writes the package and checksum to `dist/public/`. Test with `bash packaging/arch/public/test-install dist/public/*.pkg.tar.zst` on a supported NPU. Pass a previous package as a second argument to test an upgrade. See [RELEASING.md](RELEASING.md) for the complete packaging and GitHub release runbook.
 
 ## License
 

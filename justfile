@@ -80,6 +80,7 @@ release-artifacts: package
 
 workers: blood-sdk dust blood-desktop blood-npu
     bash npu/build.sh acoustic
+    bash npu/build.sh partial
     bash runtime/record.sh
     bash runtime/neural.sh
     bash runtime/driver.sh
@@ -96,7 +97,7 @@ dust:
     wayland-scanner private-code layer.xml .build/layer.c
     cc -c .build/layer.c -o .build/layer.o
     cd overlay && ../.build/blood-sdk/blood check && ../.build/blood-sdk/blood lint && ../.build/blood-sdk/blood build overlay --release --emit staticlib --emit-header ../.build/render.h -o ../.build/render.a
-    cc -std=c11 -O2 -Wall -I.build overlay/wayland.c .build/layer.o .build/render.a -lwayland-client -ljson-c -lm -o lulabye-dust
+    cc -std=c11 -O2 -Wall -I.build overlay/wayland.c overlay/text.c .build/layer.o .build/render.a -lwayland-client -ljson-c -lm -o lulabye-dust
 
 version:
     @packaging/version.sh --pkgversion
@@ -121,6 +122,8 @@ test-dust: dust
     set -eu
     cc -O2 -I.build overlay/test.c .build/render.a -lm -o .build/test-render
     .build/test-render
+    cc -O2 -Ioverlay overlay/test_text.c overlay/text.c -lm -o .build/test-text
+    .build/test-text
     wayland-scanner server-header layer.xml .build/layer-server.h
     cc -Wall -Wextra -I.build test_dust.c .build/layer.o -lwayland-server -o .build/test-dust
     tmp=$(mktemp -d)

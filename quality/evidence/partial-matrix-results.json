@@ -1,0 +1,48 @@
+{
+  "metadata": {
+    "date": "2027-01-01",
+    "runtime": "/home/splaice/Projects/lulabye/.build/lulabye/usr/lib/lulabye/lulabye",
+    "mode": "accurate",
+    "short_clips": 1182,
+    "long_repeats": 10,
+    "long_pairs": 10,
+    "elapsed_s": 1557.1,
+    "transcript_mismatches": 0,
+    "platform_profile": "performance",
+    "cpu0_governor": "powersave"
+  },
+  "modes": {
+    "off": {
+      "breaches": [],
+      "metrics": {
+        "short_clips": 1182,
+        "long_pairs": 10,
+        "peak_pss_mb": 131.53,
+        "peak_anon_mb": 10.72,
+        "preload_pss_mb": 12.87,
+        "cpu_ms": 239.32,
+        "wall_ms": 237.76,
+        "wall_p95_ms": 343.79,
+        "long_peak_pss_mb": 178.69,
+        "long_cpu_ms": 346.61,
+        "long_wall_ms": 1064.03
+      }
+    },
+    "on": {
+      "breaches": [],
+      "metrics": {
+        "short_clips": 1182,
+        "long_pairs": 10,
+        "peak_pss_mb": 131.98,
+        "peak_anon_mb": 10.76,
+        "preload_pss_mb": 15.23,
+        "cpu_ms": 250.74,
+        "wall_ms": 240.41,
+        "wall_p95_ms": 344.84,
+        "long_peak_pss_mb": 178.75,
+        "long_cpu_ms": 376.19,
+        "long_wall_ms": 1065.07
+      }
+    }
+  }
+}
